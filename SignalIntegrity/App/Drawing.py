@@ -61,10 +61,11 @@ class SchematicCanvas(ThemedCanvas):
         return ThemedCanvas._create(self,itemType,args,kwargs)
 
 class Drawing(tk.Frame):
-    def __init__(self,parent):
+    def __init__(self,parent,root):
         tk.Frame.__init__(self,parent)
         self.parent=parent
-        self.canvas = SchematicCanvas(self,parent.displayScale,relief=tk.SUNKEN,borderwidth=1,width=600,height=600)
+        self.root=root
+        self.canvas = SchematicCanvas(self,root.displayScale,relief=tk.SUNKEN,borderwidth=1,width=600,height=600)
         self.canvas.pack(side=tk.TOP, fill=tk.BOTH, expand=tk.YES)
         self.schematic = Schematic()
         self.pendingPageImport = None
@@ -78,11 +79,11 @@ class Drawing(tk.Frame):
         self.InstallStateMachine()
     def DisplayGrid(self):
         grid=SignalIntegrity.App.Project['Drawing.DrawingProperties']['Grid']
-        return grid*self.parent.displayScale
+        return grid*self.root.displayScale
     def ProjectGeometry(self):
-        geometry=self.parent.root.geometry()
+        geometry=self.root.root.geometry()
         if sys.platform.startswith('linux'):
-            geometry=ScaleWindowGeometry(geometry,1.0/self.parent.displayScale)
+            geometry=ScaleWindowGeometry(geometry,1.0/self.root.displayScale)
         return geometry
     def BuildTearOffMenus(self):
         self.deviceTearOffMenu=tk.Menu(self, tearoff=0)
@@ -90,19 +91,19 @@ class Drawing(tk.Frame):
         self.wireTearOffMenu=tk.Menu(self, tearoff=0)
         self.multipleSelectionsTearOffMenu=tk.Menu(self, tearoff=0)
         self.annotationTearOffMenu=tk.Menu(self, tearoff=0)
-        if self.parent.ReadOnly():
+        if self.root.ReadOnly():
             return
         self.deviceTearOffMenu.add_command(label="Edit Properties",command=self.EditSelectedDevice)
         self.deviceTearOffMenu.add_command(label="Cut",command=self.CutMultipleSelections)
         self.deviceTearOffMenu.add_command(label="Duplicate",command=self.DuplicateSelectedDevice)
         self.deviceTearOffMenu.add_command(label="Delete",command=self.DeleteSelectedDevice)
         self.deviceTearOffMenu.add_command(label='Convert',command=self.ConvertSelectedDevice)
-        self.canvasTearOffMenu.add_command(label='Add Part',command=self.parent.onAddPart)
-        self.canvasTearOffMenu.add_command(label='Add Wire',command=self.parent.onAddWire)
-        self.canvasTearOffMenu.add_command(label='Add Port',command=self.parent.onAddPort)
-        self.canvasTearOffMenu.add_command(label='Add Text Box',command=self.parent.onAddTextAnnotation)
-        self.canvasTearOffMenu.add_command(label='Add Image',command=self.parent.onAddImageAnnotation)
-        self.canvasTearOffMenu.add_command(label='Paste',command=self.parent.onPasteAnnotation)
+        self.canvasTearOffMenu.add_command(label='Add Part',command=self.root.onAddPart)
+        self.canvasTearOffMenu.add_command(label='Add Wire',command=self.root.onAddWire)
+        self.canvasTearOffMenu.add_command(label='Add Port',command=self.root.onAddPort)
+        self.canvasTearOffMenu.add_command(label='Add Text Box',command=self.root.onAddTextAnnotation)
+        self.canvasTearOffMenu.add_command(label='Add Image',command=self.root.onAddImageAnnotation)
+        self.canvasTearOffMenu.add_command(label='Paste',command=self.root.onPasteAnnotation)
         self.annotationTearOffMenu.add_command(label='Edit Text',command=self.EditSelectedAnnotation)
         self.annotationTearOffMenu.add_command(label='Cut',command=self.CutMultipleSelections)
         self.annotationTearOffMenu.add_command(label='Copy',command=self.DuplicateSelected)
@@ -117,10 +118,10 @@ class Drawing(tk.Frame):
         """builds the state machine matching the current read-only mode, preserving the state"""
         state=None if self.stateMachine is None else self.stateMachine.state
         self.BuildTearOffMenus()
-        if self.parent.ReadOnly():
-            self.stateMachine = DrawingStateMachineReadOnly(self)
+        if self.root.ReadOnly():
+            self.stateMachine = DrawingStateMachineReadOnly(self,self.root)
         else:
-            self.stateMachine = DrawingStateMachine(self)
+            self.stateMachine = DrawingStateMachine(self,self.root)
         if state is not None:
             self.stateMachine.state=state
             self.stateMachine.ForceIntializeState()
@@ -259,37 +260,37 @@ class Drawing(tk.Frame):
         canCalculateSParametersFromNetworkAnalyzerModel = canSimulateNetworkAnalyzerModel
         canCalculate = canSimulate or canCalculateSParameters or canVirtualProbe or canDeembed or canCalculateErrorTerms or canSimulateNetworkAnalyzerModel or canCalculateSParametersFromNetworkAnalyzerModel
         canGenerateTransferMatrices = (canSimulate and foundASource and foundAnOutput) or canVirtualProbe
-        writable = not self.parent.ReadOnly()
-        self.parent.SimulateDoer.Activate(canSimulate or canSimulateNetworkAnalyzerModel)
-        self.parent.TransferParametersDoer.Activate(canGenerateTransferMatrices)
-        self.parent.CalculateDoer.Activate(canCalculate)
-        self.parent.CalculateSParametersDoer.Activate(canCalculateSParameters or canCalculateSParametersFromNetworkAnalyzerModel)
-        self.parent.RLGCDoer.Activate(canRLGC)
-        self.parent.VirtualProbeDoer.Activate(canVirtualProbe)
-        self.parent.DeembedDoer.Activate(canDeembed)
-        self.parent.CalculateErrorTermsDoer.Activate(canCalculateErrorTerms)
-        self.parent.CalculateSParametersFromNetworkAnalyzerModelDoer.Activate(canCalculateSParametersFromNetworkAnalyzerModel)
-        self.parent.SimulateNetworkAnalyzerModelDoer.Activate(canSimulateNetworkAnalyzerModel)
+        writable = not self.root.ReadOnly()
+        self.root.SimulateDoer.Activate(canSimulate or canSimulateNetworkAnalyzerModel)
+        self.root.TransferParametersDoer.Activate(canGenerateTransferMatrices)
+        self.root.CalculateDoer.Activate(canCalculate)
+        self.root.CalculateSParametersDoer.Activate(canCalculateSParameters or canCalculateSParametersFromNetworkAnalyzerModel)
+        self.root.RLGCDoer.Activate(canRLGC)
+        self.root.VirtualProbeDoer.Activate(canVirtualProbe)
+        self.root.DeembedDoer.Activate(canDeembed)
+        self.root.CalculateErrorTermsDoer.Activate(canCalculateErrorTerms)
+        self.root.CalculateSParametersFromNetworkAnalyzerModelDoer.Activate(canCalculateSParametersFromNetworkAnalyzerModel)
+        self.root.SimulateNetworkAnalyzerModelDoer.Activate(canSimulateNetworkAnalyzerModel)
         hasDrawing=foundSomething or bool(annotations)
-        self.parent.ClearProjectDoer.Activate(hasDrawing and writable)
-        self.parent.ExportNetListDoer.Activate(foundSomething)
-        self.parent.ExportTpXDoer.Activate(hasDrawing)
-        self.parent.ExportPngDoer.Activate(hasDrawing)
-        self.parent.PanDoer.Activate(hasDrawing and writable)
-        self.parent.ZoomInDoer.Activate(hasDrawing and writable)
-        self.parent.ZoomOutDoer.Activate(hasDrawing and writable)
+        self.root.ClearProjectDoer.Activate(hasDrawing and writable)
+        self.root.ExportNetListDoer.Activate(foundSomething)
+        self.root.ExportTpXDoer.Activate(hasDrawing)
+        self.root.ExportPngDoer.Activate(hasDrawing)
+        self.root.PanDoer.Activate(hasDrawing and writable)
+        self.root.ZoomInDoer.Activate(hasDrawing and writable)
+        self.root.ZoomOutDoer.Activate(hasDrawing and writable)
         return canvas
     def EditSelectedDevice(self):
-        if self.parent.ReadOnly():
+        if self.root.ReadOnly():
             return
         if self.stateMachine.state=='DeviceSelected':
-            dpe=DevicePropertiesDialog(self.parent,self.deviceSelected)
+            dpe=DevicePropertiesDialog(self.root,self.deviceSelected)
             if dpe.result != None:
                 self.deviceSelected = dpe.result
                 self.schematic.deviceList[self.deviceSelectedIndex] = self.deviceSelected
                 self.schematic.Consolidate()
                 self.DrawSchematic()
-                self.parent.history.Event('edit device')
+                self.root.history.Event('edit device')
     def RecordEditableDeviceText(self,device):
         picture=device.partPicture.current
         sources=getattr(picture,'visiblePartPropertySources',None)
@@ -300,7 +301,7 @@ class Drawing(tk.Frame):
             from SignalIntegrity.App.ConfigurationProperty import ConfigurationProperty
             if isinstance(source,ConfigurationProperty):
                 self.canvas.tag_bind(item,'<Enter>',lambda event,field=source:
-                                     self.parent.statusbar.set(field.Help().replace('\n',' ')))
+                                     self.root.statusbar.set(field.Help().replace('\n',' ')))
             if self.IsEditableText(source):
                 self.editableTextItems[item]=(source,device)
     @staticmethod
@@ -326,7 +327,7 @@ class Drawing(tk.Frame):
         return None
     def EditTextAt(self,x,y):
         """opens an in-place editor if editable text (and no device body) is at x,y"""
-        if self.parent.ReadOnly() or SignalIntegrity.App.Project is None:
+        if self.root.ReadOnly() or SignalIntegrity.App.Project is None:
             return False
         hit=self.EditableTextAt(x,y)
         if hit is None:
@@ -392,7 +393,7 @@ class Drawing(tk.Frame):
             from SignalIntegrity.App.MenuSystemHelpers import ToolTip
             ToolTip.createToolTip(widget,source.Help())
         widget.focus_set()
-        self.parent.statusbar.set('Editing '+str(name)+': Enter to accept, Escape to cancel')
+        self.root.statusbar.set('Editing '+str(name)+': Enter to accept, Escape to cancel')
     def BrowseTextEditFile(self):
         if self.textEditor is None:
             return
@@ -404,9 +405,9 @@ class Drawing(tk.Frame):
             from SignalIntegrity.App.ConfigurationProperty import ConfigurationProperty,BrowseConfigurationFile,ConfigurationError
             source=self.textEditor[2]
             if isinstance(source,ConfigurationProperty):
-                filename=BrowseConfigurationFile(source,widget.get(),self.parent.fileparts,self)
+                filename=BrowseConfigurationFile(source,widget.get(),self.root.fileparts,self)
             else:
-                filename=AskVariableFileName(widget.get(),self.parent.fileparts,self)
+                filename=AskVariableFileName(widget.get(),self.root.fileparts,self)
         except ConfigurationError as error:
             from SignalIntegrity.App import MessageBox as messagebox
             messagebox.showerror('Configuration',str(error),parent=self)
@@ -448,7 +449,7 @@ class Drawing(tk.Frame):
         string=widget.get()
         from SignalIntegrity.App.ConfigurationProperty import ConfigurationProperty,ConfigurationError
         if isinstance(source,ConfigurationProperty):
-            if self.parent.ReadOnly():
+            if self.root.ReadOnly():
                 return self.CancelTextEdit()
             if string==initial:
                 return self.CancelTextEdit()
@@ -472,8 +473,8 @@ class Drawing(tk.Frame):
             device.Wf=None
             self.schematic.Consolidate()
             self.DrawSchematic()
-            self.parent.history.Event('edit device configuration')
-            self.parent.statusbar.set('Configuration Modified')
+            self.root.history.Event('edit device configuration')
+            self.root.statusbar.set('Configuration Modified')
             return 'break'
         self.CancelTextEdit()
         if string == initial:
@@ -512,13 +513,13 @@ class Drawing(tk.Frame):
             device.Wf=None
             self.schematic.Consolidate()
         self.DrawSchematic()
-        self.parent.history.Event('modify system variables' if device is None else 'edit device')
-        self.parent.statusbar.set('System Variables Modified' if device is None else 'Part Modified')
+        self.root.history.Event('modify system variables' if device is None else 'edit device')
+        self.root.statusbar.set('System Variables Modified' if device is None else 'Part Modified')
         return 'break'
     def ViewSelectedDevice(self,action):
         if self.stateMachine.state=='DeviceSelected':
             from SignalIntegrity.App.DeviceProperties import PerformDeviceViewAction
-            PerformDeviceViewAction(self.parent,self.deviceSelected,action)
+            PerformDeviceViewAction(self.root,self.deviceSelected,action)
     def DuplicateSelectedDevice(self):
         if self.stateMachine.state=='DeviceSelected':
             self.partLoaded=copy.deepcopy(self.deviceSelected)
@@ -559,26 +560,26 @@ class Drawing(tk.Frame):
     def EditSelectedAnnotation(self):
         selected=[annotation for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']
                   if annotation['Selected']]
-        if self.parent.ReadOnly() or len(selected)!=1 or selected[0]['Kind']!='text':
+        if self.root.ReadOnly() or len(selected)!=1 or selected[0]['Kind']!='text':
             return
-        dialog=TextAnnotationDialog(self.parent.root,selected[0])
+        dialog=TextAnnotationDialog(self.root.root,selected[0])
         if dialog.result is None:
             return
         for key,value in dialog.result.items():
             selected[0][key]=value
         FitText(selected[0],self.canvas,self.DisplayGrid())
-        self.parent.history.Event('edit text box')
+        self.root.history.Event('edit text box')
         self.DrawSchematic()
     def DeleteSelectedDevice(self):
         del self.schematic.deviceList[self.deviceSelectedIndex]
         self.stateMachine.Nothing()
-        self.parent.history.Event('delete device')
+        self.root.history.Event('delete device')
     def ConvertSelectedDevice(self):
-        self.parent.onConvertPart()
+        self.root.onConvertPart()
     def DeleteSelectedVertex(self):
         del SignalIntegrity.App.Project['Drawing.Schematic.Wires'][self.w]['Vertices'][self.v]
         self.stateMachine.Nothing()
-        self.parent.history.Event('delete vertex')
+        self.root.history.Event('delete vertex')
     def DuplicateSelectedVertex(self):
         wireProject=SignalIntegrity.App.Project['Drawing.Schematic.Wires'][self.w]
         vertexProject=copy.deepcopy(wireProject['Vertices'][self.v])
@@ -588,7 +589,7 @@ class Drawing(tk.Frame):
     def DeleteSelectedWire(self):
         del SignalIntegrity.App.Project['Drawing.Schematic.Wires'][self.w]
         self.stateMachine.Nothing()
-        self.parent.history.Event('delete wire')
+        self.root.history.Event('delete wire')
     def DeleteMultipleSelections(self,advanceStateMachine=True):
         newDeviceList=[]
         for device in self.schematic.deviceList:
@@ -611,7 +612,7 @@ class Drawing(tk.Frame):
         self.schematic.deviceList=newDeviceList
         if advanceStateMachine:
             self.stateMachine.Nothing()
-        self.parent.history.Event('delete selections')
+        self.root.history.Event('delete selections')
     def CutMultipleSelections(self):
         if self.stateMachine.state in ('DeviceSelected','Multiple Selections','AnnotationSelected'):
             if not self.DuplicateMultipleSelections(False):
@@ -685,11 +686,11 @@ class Drawing(tk.Frame):
             if not originSet:
                 return False
             if self.annotationsToDuplicate:
-                if not self.parent.CopyAnnotationToSystemClipboard(self.annotationsToDuplicate,
+                if not self.root.CopyAnnotationToSystemClipboard(self.annotationsToDuplicate,
                         bool(self.devicesToDuplicate or self.wiresToDuplicate)):
                     return False
             else:
-                self.parent.annotationClipboardFingerprint=None
+                self.root.annotationClipboardFingerprint=None
             # originx and originy are the upper leftmost coordinates in the selected stuff
             for device in self.devicesToDuplicate:
                 device.partPicture.current.SetOrigin((device.partPicture.current.origin[0]-originx,device.partPicture.current.origin[1]-originy))
@@ -700,7 +701,7 @@ class Drawing(tk.Frame):
             for annotation in self.annotationsToDuplicate:
                 x,y=annotation['Coord']
                 annotation['Coord']=(x-originx,y-originy)
-            self.parent.RememberSchematicClipboard(self.devicesToDuplicate,self.wiresToDuplicate,
+            self.root.RememberSchematicClipboard(self.devicesToDuplicate,self.wiresToDuplicate,
                                                    self.annotationsToDuplicate)
             if advanceStateMachine:
                 self.stateMachine.MultipleItemsOnClipboard()
@@ -713,19 +714,20 @@ class Drawing(tk.Frame):
         #self.canvas.config(width=drawingProperties['Width'],height=drawingProperties['Height'])
         geometry=drawingProperties['Geometry'].split('+')[0]
         if resize:
-            scale=self.parent.displayScale if sys.platform.startswith('linux') else 1.0
+            scale=self.root.displayScale if sys.platform.startswith('linux') else 1.0
             extraHeight=0
             if addTabHeight:
                 # Measure the actual themed strip in screen pixels, after Tk has laid it out.
-                self.parent.root.update_idletasks()
-                extraHeight=self.parent.pageBar.winfo_reqheight()
+                self.root.root.update_idletasks()
+                extraHeight=self.root.pageBar.winfo_reqheight()
             geometry=ScaleWindowGeometry(geometry,scale,extraHeight)
             if addTabHeight:
                 # The initial history entry may be captured before the resize event arrives.
                 drawingProperties['Geometry']=ScaleWindowGeometry(geometry,1.0/scale)
-            self.parent.root.geometry(geometry)
+            self.root.root.geometry(geometry)
         self.schematic = Schematic()
         self.schematic.InitFromProject()
         self.stateMachine = None
         self.InstallStateMachine()
-        self.parent.RefreshSchematicPages()
+        self.root.RefreshSchematicPages()
+        self.root.RefreshProjectTabs()

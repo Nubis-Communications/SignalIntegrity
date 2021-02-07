@@ -22,9 +22,10 @@ History.py
 import SignalIntegrity.App.Project
 
 class HistoryElement(object):
-    def __init__(self,eventName,project):
+    def __init__(self,eventName,project,projectIds):
         self.eventName=eventName
         self.project=project
+        self.projectIds=projectIds
 
 class History(object):
     def __init__(self,parent):
@@ -45,7 +46,9 @@ class History(object):
         else: # somewhere in the middle due to a previous undo
             self.history=self.history[:self.current+1]
             self.current=len(self.history)-1
-        element=HistoryElement(eventName,SignalIntegrity.App.Project.Write(self.parent).LinesToWrite())
+        project=SignalIntegrity.App.Project.Write(self.parent)
+        element=HistoryElement(eventName,project.LinesToWrite(),
+                               [item.resultsSessionId for item in project['Projects']])
         self.history.append(element)
         self.current=self.current+1
         self.FigureState()
@@ -55,8 +58,12 @@ class History(object):
         undoMessage=self.history[self.current].eventName
         self.current=self.current-1
         element=self.history[self.current]
+        self.parent.RememberProjectResults()
         SignalIntegrity.App.Project.FromText(element.project)
+        for item,identifier in zip(SignalIntegrity.App.Project['Projects'],element.projectIds):
+            item.resultsSessionId=identifier
         self.parent.Drawing.InitFromProject()
+        self.parent.RestoreProjectResults()
         self.parent.Drawing.stateMachine.state='Nothing'
         self.parent.Drawing.stateMachine.ForceIntializeState()
         self.FigureState()
@@ -68,8 +75,12 @@ class History(object):
             return
         self.current=self.current+1
         element=self.history[self.current]
+        self.parent.RememberProjectResults()
         SignalIntegrity.App.Project.FromText(element.project)
+        for item,identifier in zip(SignalIntegrity.App.Project['Projects'],element.projectIds):
+            item.resultsSessionId=identifier
         self.parent.Drawing.InitFromProject()
+        self.parent.RestoreProjectResults()
         self.parent.Drawing.stateMachine.state = 'Nothing'
         self.parent.Drawing.stateMachine.ForceIntializeState()
         self.FigureState()
