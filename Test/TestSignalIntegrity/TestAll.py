@@ -72,6 +72,7 @@ from TestPrbsSpecial import *
 from TestProbeOnOff import *
 from TestProbes import *
 from TestProjectFile.TestProjectFile import TestConfigurationFields
+from TestProjectFile.TestProjectFile import TestProjectModel
 from TestRefImp import *
 from TestRegressionFiles import *
 from TestResultsCache import *
