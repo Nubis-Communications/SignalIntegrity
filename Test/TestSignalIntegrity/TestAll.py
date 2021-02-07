@@ -48,7 +48,7 @@ from TestDescriptors import *
 from TestDeviceParser import *
 from TestDFTUtilities import *
 from TestEncryption import *
-#from TestEqualizer import * exclude until I update the equalizer code and put in a fast test for it
+from TestEqualizer import *
 from TestERL import *
 from TestExceptions import *
 from TestEyeDiagram import *
@@ -78,7 +78,7 @@ from TestPRBS import *
 from TestPrbsSpecial import *
 from TestProbeOnOff import *
 from TestProbes import *
-from TestProjectFile.TestProjectFile import TestConfigurationFields
+from TestProjectFile.TestProjectFile import TestConfigurationFields, TestProjectModel
 from TestProjectFile.TestAnnotations import TestAnnotations
 from TestRefImp import *
 from TestRegressionFiles import *
