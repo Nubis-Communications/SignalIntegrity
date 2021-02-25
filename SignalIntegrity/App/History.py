@@ -46,8 +46,9 @@ class History(object):
         else: # somewhere in the middle due to a previous undo
             self.history=self.history[:self.current+1]
             self.current=len(self.history)-1
-        project=SignalIntegrity.App.Project.Write(self.parent)
-        element=HistoryElement(eventName,project.LinesToWrite(),
+        project=SignalIntegrity.App.Project
+        lines=project.SnapshotLines(self.parent)
+        element=HistoryElement(eventName,lines,
                                [item.resultsSessionId for item in project['Projects']])
         self.history.append(element)
         self.current=self.current+1
