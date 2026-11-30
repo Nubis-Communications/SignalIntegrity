@@ -8,6 +8,7 @@ class TransferMatrices(list,CallBacker):
         self.fr=None
         self.ir=None
         self.td=None
+        self._irTimeBeforeZero=None
 ...
     def FrequencyResponse(self,o,i):
         if not self.cacheResponses or self.fr == None:
@@ -34,7 +35,9 @@ class TransferMatrices(list,CallBacker):
             td = [td for _ in range(self.Inputs)]
         if fr == None:
             return None
-        if self.cacheResponses and self.td == td and self.ir != None:
+        if (self.cacheResponses and self.td == td and self.ir != None and
+                hasattr(self,'_irTimeBeforeZero') and
+                self._irTimeBeforeZero == time_before_0):
             return self.ir
         ir = [[None for s in range(self.Inputs)] for o in range(self.Outputs)]
         for o in range(self.Outputs):
@@ -47,6 +50,7 @@ class TransferMatrices(list,CallBacker):
             return ir
         self.ir = ir
         self.td = td
+        self._irTimeBeforeZero = time_before_0
         return copy.deepcopy(self.ir)
     def Resample(self,fdp):
         fr = self.FrequencyResponses()

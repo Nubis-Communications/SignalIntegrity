@@ -23,6 +23,57 @@ import SignalIntegrity.Lib as si
 import numpy as np
 import os
 
+class TestTransferMatricesImpulseCache(unittest.TestCase):
+    def testTimeBeforeZeroChangesRecomputeImpulseResponses(self):
+        frequencies=si.fd.EvenlySpacedFrequencyList(10.e9,100)
+        for sampleRate in [None,40.e9]:
+            with self.subTest(sampleRate=sampleRate):
+                matrices=si.fd.TransferMatrices(frequencies,[[[1.]] for _ in frequencies])
+                progress=[]
+                matrices.InstallCallback(lambda value: progress.append(value) or True)
+                for timeBeforeZero in [None,1.e-9,2.e-9,None]:
+                    progress.clear()
+                    actual=matrices.ImpulseResponses(sampleRate,time_before_0=timeBeforeZero)[0][0]
+                    expected=matrices.FrequencyResponse(1,1).ImpulseResponse(
+                        sampleRate,time_before_0=timeBeforeZero)
+                    self.assertEqual(actual.td,expected.td)
+                    np.testing.assert_array_equal(actual,expected)
+                    self.assertTrue(progress)
+                    progress.clear()
+                    repeated=matrices.ImpulseResponses(sampleRate,time_before_0=timeBeforeZero)[0][0]
+                    self.assertEqual(repeated.td,expected.td)
+                    np.testing.assert_array_equal(repeated,expected)
+                    self.assertEqual(progress,[])
+
+    def testLegacyCachedImpulseResponsesAreRecomputed(self):
+        import pickle
+        frequencies=si.fd.EvenlySpacedFrequencyList(10.e9,100)
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.]] for _ in frequencies])
+        matrices.ImpulseResponses(40.e9,time_before_0=1.e-9)
+        # Older serialized matrices have no record of the circulation setting.
+        if hasattr(matrices,'_irTimeBeforeZero'):
+            del matrices._irTimeBeforeZero
+        matrices=pickle.loads(pickle.dumps(matrices))
+        actual=matrices.ImpulseResponses(40.e9,time_before_0=None)[0][0]
+        expected=matrices.FrequencyResponse(1,1).ImpulseResponse(40.e9)
+        self.assertEqual(actual.td,expected.td)
+        np.testing.assert_array_equal(actual,expected)
+
+    def testAbortedRecalculationPreservesPreviousCacheKey(self):
+        frequencies=si.fd.EvenlySpacedFrequencyList(10.e9,100)
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.]] for _ in frequencies])
+        initial=matrices.ImpulseResponses(40.e9,time_before_0=1.e-9)[0][0]
+        matrices.InstallCallback(lambda value: False)
+        self.assertIsNone(matrices.ImpulseResponses(40.e9,time_before_0=2.e-9))
+        matrices.RemoveCallback()
+        previous=matrices.ImpulseResponses(40.e9,time_before_0=1.e-9)[0][0]
+        self.assertEqual(previous.td,initial.td)
+        np.testing.assert_array_equal(previous,initial)
+        changed=matrices.ImpulseResponses(40.e9,time_before_0=2.e-9)[0][0]
+        expected=matrices.FrequencyResponse(1,1).ImpulseResponse(40.e9,time_before_0=2.e-9)
+        self.assertEqual(changed.td,expected.td)
+        np.testing.assert_array_equal(changed,expected)
+
 class TestSimulator(unittest.TestCase,si.test.RoutineWriterTesterHelper,si.test.ResponseTesterHelper,si.test.SourcesTesterHelper,si.test.CallbackTesterHelper):
     def __init__(self, methodName='runTest'):
         si.test.RoutineWriterTesterHelper.__init__(self)

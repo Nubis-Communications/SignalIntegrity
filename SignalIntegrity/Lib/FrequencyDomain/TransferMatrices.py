@@ -53,6 +53,7 @@ class TransferMatrices(list,CallBacker):
         self.fr=None
         self.ir=None
         self.td=None
+        self._irTimeBeforeZero=None
     def SParameters(self):
         """SParameters
         @return list of list of lists representing the transfer matrices as s-parameters.
@@ -129,13 +130,16 @@ class TransferMatrices(list,CallBacker):
         before and after time 0.  This is the case for the default time_before_0 = None.  If the time_before_0
         is specified, the impulse response is assumed circular, and the time before the amount (the negative of
         the time_before_0 specified) is placed at the end of the impulse response.
+        Cached impulse responses are reused only when both td and time_before_0 match.
         """
         fr = self.FrequencyResponses()
         if td is None or isinstance(td,float) or isinstance(td,int):
             td = [td for _ in range(self.Inputs)]
         if fr == None:
             return None
-        if self.cacheResponses and self.td == td and self.ir != None:
+        if (self.cacheResponses and self.td == td and self.ir != None and
+                hasattr(self,'_irTimeBeforeZero') and
+                self._irTimeBeforeZero == time_before_0):
             return self.ir
         ir = [[None for s in range(self.Inputs)] for o in range(self.Outputs)]
         for o in range(self.Outputs):
@@ -148,6 +152,7 @@ class TransferMatrices(list,CallBacker):
             return ir
         self.ir = ir
         self.td = td
+        self._irTimeBeforeZero = time_before_0
         return copy.deepcopy(self.ir)
     def Resample(self,fdp):
         """Resamples to a different set of frequencies

@@ -8,6 +8,7 @@ class TransferMatrices(list,CallBacker):
         self.fr=None
         self.ir=None
         self.td=None
+        self._irTimeBeforeZero=None
     def SParameters(self):
         if self.Inputs == self.Outputs:
             return SParameters(self.f,self)
