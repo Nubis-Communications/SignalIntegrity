@@ -934,6 +934,58 @@ class TestSchematicPages(unittest.TestCase):
             self.app.onSimulate()
         self.assertIn('VN1: missing =noise',error.call_args.args)
 
+    def test_waveform_project_name_is_text_in_both_editors(self):
+        from SignalIntegrity.App.Device import DeviceFromProject,DeviceList
+        from SignalIntegrity.App.DeviceProperties import DeviceProperty
+        from SignalIntegrity.App.ProjectFile import ProjectFile
+        from SignalIntegrity.App.ProjectFileBase import ProjectFileBase
+
+        device=copy.deepcopy(next(device for device in DeviceList
+                                  if device['wffile'] is not None
+                                  and device['wfprojname'] is not None))
+        device['wffile']['Value']='child.si'
+        name=device['wfprojname']
+        name['Value']='VO1'
+        name['Visible']=True
+        name['Hidden']=False
+        device.partPicture.current.SetOrigin((24,15))
+        drawing=self.app.Drawing
+        drawing.schematic.deviceList.append(device)
+        drawing.DrawSchematic()
+
+        frame=tk.Frame(self.app.root)
+        parent=SimpleNamespace(device=device,UpdatePicture=lambda:None)
+        try:
+            row=DeviceProperty(frame,parent,name)
+            fileRow=DeviceProperty(frame,parent,device['wffile'])
+            self.assertFalse(hasattr(row,'propertyFileBrowseButton'))
+            self.assertTrue(hasattr(fileRow,'propertyFileBrowseButton'))
+            row.propertyString.set('VO2')
+            row.onUntouched(None)
+            self.assertEqual(name.GetValue(),'VO2')
+
+            drawing.DrawSchematic()
+            editor=self.clickOnText(name)
+            self.assertEqual(editor[0].get(),'VO2')
+            self.assertFalse([child for child in editor[5].winfo_children()
+                              if hasattr(child,'toolbarElement')])
+            editor[0].delete(0,tk.END)
+            editor[0].insert(0,'VO1')
+            drawing.CommitTextEdit()
+            self.assertEqual(name.GetValue(),'VO1')
+
+            project=ProjectFile()
+            project.WritePageDevices(project.PageDrawings()[0],[device])
+            filename=str(self.targetDir/'waveform-name.si')
+            ProjectFileBase.Write(project,filename)
+            saved=ProjectFile().Read(filename)['Drawing.Schematic.Devices'][0]
+            restored=DeviceFromProject(saved).result
+            self.assertEqual(restored['wfprojname']['Type'],'string')
+            self.assertEqual(restored['wfprojname'].GetValue(),'VO1')
+            self.assertEqual(restored['wffile'].GetValue(),'child.si')
+        finally:
+            frame.destroy()
+
     def test_file_text_editor_browses_for_the_file(self):
         import SignalIntegrity.App
         drawing=self.app.Drawing

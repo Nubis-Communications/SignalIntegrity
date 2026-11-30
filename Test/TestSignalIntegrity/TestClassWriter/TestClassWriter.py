@@ -623,6 +623,8 @@ class TestWriteClass(unittest.TestCase,si.test.RoutineWriterTesterHelper):
         allfuncs.remove('SParameters')
         allfuncs.remove('Keep')
         allfuncs.remove('Remove')
+        allfuncs.remove('_FrequencyResponses')
+        allfuncs.remove('_ImpulseResponses')
         defName=[firstDef]+allfuncs
         self.WriteClassCode(fileName,className,defName,lineDefs=True)
     def testWriteTransferMatricesProcessor(self):

@@ -24,6 +24,140 @@ import numpy as np
 import os
 
 class TestTransferMatricesImpulseCache(unittest.TestCase):
+    def testPublicResponsesDoNotExposeCachedValues(self):
+        frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.]] for _ in frequencies])
+        responses=matrices.FrequencyResponses()
+        responses[0][0][0]=42.
+        responses[0][0].FrequencyList()[1]=42.
+        self.assertEqual(matrices.FrequencyResponse(1,1)[0],1.)
+        self.assertEqual(matrices.FrequencyResponses()[0][0].FrequencyList()[1],frequencies[1])
+        for _ in range(2):
+            impulses=matrices.ImpulseResponses(16.)
+            expected=impulses[0][0][0]
+            start=impulses[0][0].td.H
+            impulses[0][0][0]=42.
+            impulses[0][0].td.H=42.
+            again=matrices.ImpulseResponses(16.)
+            self.assertEqual(again[0][0][0],expected)
+            self.assertEqual(again[0][0].td.H,start)
+
+    def testZeroResponsesReuseConversionWithoutAliasing(self):
+        from unittest.mock import patch
+        from SignalIntegrity.Lib.FrequencyDomain.FrequencyResponse import FrequencyResponse
+        frequencies=si.fd.EvenlySpacedFrequencyList(10.e9,100)
+        descriptor=si.td.wf.TimeDescriptor(-5.e-9,400,40.e9)
+        for sampleRates in [[None,None],[40.e9,40.e9],[40.e9,20.e9],
+                            [descriptor,descriptor]]:
+            for timeBeforeZero in [None,1.e-9]:
+                with self.subTest(sampleRates=sampleRates,timeBeforeZero=timeBeforeZero):
+                    matrices=si.fd.TransferMatrices(frequencies,[[[0.,0.],[0.,0.]]
+                                                                for _ in frequencies])
+                    fr=matrices._FrequencyResponses()
+                    expected=[[fr[o][s].ImpulseResponse(sampleRates[s],time_before_0=timeBeforeZero)
+                               for s in range(2)] for o in range(2)]
+                    responseIds={id(response) for row in fr for response in row}
+                    original=FrequencyResponse.ImpulseResponse
+                    calls=[]
+                    def countCalls(response,*args,**kwargs):
+                        if id(response) in responseIds and 'time_before_0' in kwargs:
+                            calls.append(id(response))
+                        return original(response,*args,**kwargs)
+                    progress=[]
+                    matrices.InstallCallback(lambda value: progress.append(value) or True)
+                    with patch.object(FrequencyResponse,'ImpulseResponse',countCalls):
+                        actual=matrices._ImpulseResponses(sampleRates,timeBeforeZero)
+                    expectedCalls=2 if sampleRates[0] is descriptor else len(set(sampleRates))
+                    self.assertEqual(len(calls),expectedCalls)
+                    self.assertEqual(progress,[0.,25.,50.,75.])
+                    for o in range(2):
+                        for s in range(2):
+                            self.assertEqual(actual[o][s].td,expected[o][s].td)
+                            np.testing.assert_array_equal(actual[o][s],expected[o][s])
+                    actual[0][0][0]=42.
+                    actual[0][0].td.H=42.
+                    self.assertEqual(actual[1][0][0],0.)
+                    self.assertNotEqual(actual[1][0].td.H,42.)
+
+    def testUnevenZeroResponsesUseNormalConversion(self):
+        from unittest.mock import patch
+        from SignalIntegrity.Lib.FrequencyDomain.FrequencyResponse import FrequencyResponse
+        frequencies=si.fd.GenericFrequencyList([0.,1.e9,2.1e9,3.e9])
+        matrices=si.fd.TransferMatrices(frequencies,[[[0.],[0.]] for _ in frequencies])
+        td=si.td.wf.TimeDescriptor(-1.e-9,16,16.e9)
+        fr=matrices._FrequencyResponses()
+        expected=[row[0].ImpulseResponse(td) for row in fr]
+        original=FrequencyResponse.ImpulseResponse
+        calls=[]
+        def countCalls(response,*args,**kwargs):
+            if 'time_before_0' in kwargs:
+                calls.append(id(response))
+            return original(response,*args,**kwargs)
+        with patch.object(FrequencyResponse,'ImpulseResponse',countCalls):
+            actual=matrices._ImpulseResponses([td])
+        self.assertEqual(len(calls),2)
+        self.assertGreater(max(abs(value) for value in expected[0]),0.)
+        for o in range(2):
+            self.assertEqual(actual[o][0].td,expected[o].td)
+            np.testing.assert_array_equal(actual[o][0],expected[o])
+
+    def testImpulseConversionDoesNotNormalizeCachedFrequencyLists(self):
+        frequencies=si.fd.GenericFrequencyList([0.,1.001,2.001,3.])
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.]] for _ in frequencies])
+        before=matrices.FrequencyResponses()
+        matrices.ImpulseResponses()
+        after=matrices.FrequencyResponses()
+        for s in range(2):
+            self.assertEqual(list(after[0][s].FrequencyList()),list(before[0][s].FrequencyList()))
+            self.assertFalse(after[0][s].FrequencyList().EvenlySpaced())
+
+    def testWaveformProcessingDoesNotUsePublicCopies(self):
+        from unittest.mock import patch
+        frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.]] for _ in frequencies])
+        processor=si.td.f.TransferMatricesProcessor(matrices)
+        source=si.td.wf.Waveform(si.td.wf.TimeDescriptor(-4.,256,16.),1.)
+        expected=processor.ProcessWaveforms([source,source])[0]
+        with patch.object(matrices,'FrequencyResponses',side_effect=AssertionError('copied')), \
+             patch.object(matrices,'ImpulseResponses',side_effect=AssertionError('copied')):
+            actual=processor.ProcessWaveforms([source,source])[0]
+        self.assertEqual(actual.td,expected.td)
+        np.testing.assert_array_equal(actual,expected)
+
+    def testNoiseProcessingDoesNotExposeCachedResponses(self):
+        from unittest.mock import patch
+        from SignalIntegrity.Lib.Noise.NoiseTransferMatricesProcessor import NoiseTransferMatricesProcessor
+        frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.,2.]] for _ in frequencies])
+        noise=[si.fd.SpectralDensity(frequencies,[level for _ in frequencies]) for level in [3.,4.]]
+        processor=NoiseTransferMatricesProcessor(matrices)
+        with patch.object(matrices,'FrequencyResponses',side_effect=AssertionError('copied')):
+            result=processor.ProcessNoise(noise)
+        np.testing.assert_allclose(result[0],np.sqrt(73.))
+        result[0][0]=42.
+        processor.Contributions[0][0][0]=42.
+        self.assertEqual(matrices.FrequencyResponse(1,1)[0],1.)
+
+    def testDisabledCacheAndCancellation(self):
+        frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
+        matrices=si.fd.TransferMatrices(frequencies,[[[0.],[0.]] for _ in frequencies])
+        matrices.cacheResponses=False
+        matrices.InstallCallback(lambda value: False)
+        self.assertIsNone(matrices.FrequencyResponses())
+        self.assertIsNone(matrices.ImpulseResponses(16.))
+        matrices.RemoveCallback()
+        first=matrices.ImpulseResponses(16.)
+        first[0][0][0]=42.
+        second=matrices.ImpulseResponses(16.)
+        self.assertEqual(second[0][0][0],0.)
+        self.assertIsNone(matrices.fr)
+        self.assertIsNone(matrices.ir)
+        matrices.cacheResponses=True
+        matrices._FrequencyResponses()
+        matrices.InstallCallback(lambda value: False)
+        self.assertIsNone(matrices.ImpulseResponses(16.))
+        self.assertIsNone(matrices.ir)
+
     def testTimeBeforeZeroChangesRecomputeImpulseResponses(self):
         frequencies=si.fd.EvenlySpacedFrequencyList(10.e9,100)
         for sampleRate in [None,40.e9]:

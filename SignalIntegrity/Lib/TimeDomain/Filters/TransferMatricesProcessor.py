@@ -74,8 +74,8 @@ class TransferMatricesProcessor(CallBacker):
                else wflm for wflm in wfl]
         if td is None:
             td = [wflm.td.Fs if isinstance(wflm,Waveform) else None for wflm in wfl]
-        ir = self.TransferMatrices.ImpulseResponses(td,time_before_0=time_before_0)
-        fr = self.TransferMatrices.FrequencyResponses() # for DC inputs
+        ir = self.TransferMatrices._ImpulseResponses(td,time_before_0=time_before_0)
+        fr = self.TransferMatrices._FrequencyResponses() # for DC inputs
         result=[]
         for o in range(len(ir)):
             acc=[]

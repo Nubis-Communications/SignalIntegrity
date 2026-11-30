@@ -104,8 +104,12 @@ class TransferMatrices(list,CallBacker):
         The return is a list of list like a matrix where each element in the matrix M is
         such that M[o][i] is the frequency response of a filter that would convert the
         input i to an output o.
+        Returned responses are independent of the internal cache.
         @see FrequencyResponse()
         """
+        fr=self._FrequencyResponses()
+        return copy.deepcopy(fr) if self.cacheResponses and fr is not None else fr
+    def _FrequencyResponses(self):
         if not self.cacheResponses or self.fr==None:
             fr = [[None for s in range(self.Inputs)] for o in range(self.Outputs)]
             for o in range(self.Outputs):
@@ -117,7 +121,7 @@ class TransferMatrices(list,CallBacker):
             if not self.cacheResponses:
                 return fr
             self.fr = fr
-        return copy.deepcopy(self.fr)
+        return self.fr
     def ImpulseResponses(self,td=None,time_before_0=None):
         """impulse responses of filters
         @param time_before_0 (optional, defaults to None) float of assumed time before time 0
@@ -131,8 +135,12 @@ class TransferMatrices(list,CallBacker):
         is specified, the impulse response is assumed circular, and the time before the amount (the negative of
         the time_before_0 specified) is placed at the end of the impulse response.
         Cached impulse responses are reused only when both td and time_before_0 match.
+        Returned responses are independent of the internal cache.
         """
-        fr = self.FrequencyResponses()
+        ir=self._ImpulseResponses(td,time_before_0)
+        return copy.deepcopy(ir) if self.cacheResponses and ir is not None else ir
+    def _ImpulseResponses(self,td=None,time_before_0=None):
+        fr = self._FrequencyResponses()
         if td is None or isinstance(td,float) or isinstance(td,int):
             td = [td for _ in range(self.Inputs)]
         if fr == None:
@@ -142,9 +150,26 @@ class TransferMatrices(list,CallBacker):
                 self._irTimeBeforeZero == time_before_0):
             return self.ir
         ir = [[None for s in range(self.Inputs)] for o in range(self.Outputs)]
+        zeroResponses={}
         for o in range(self.Outputs):
             for s in range(self.Inputs):
-                ir[o][s] = fr[o][s].ImpulseResponse(td[s],time_before_0=time_before_0)
+                response=fr[o][s]
+                # Frequency conversion can normalize a frequency list in place.
+                if self.cacheResponses and not response.FrequencyList().EvenlySpaced():
+                    response=copy.deepcopy(response)
+                # Uneven-grid extrapolation can produce a nonzero impulse response.
+                if response.FrequencyList().CheckEvenlySpaced() and all(value == 0 for value in response):
+                    key=(('rate',td[s]) if td[s] is None or isinstance(td[s],(int,float))
+                         else ('input',s))
+                    if key in zeroResponses:
+                        from SignalIntegrity.Lib.TimeDomain.Waveform.ImpulseResponse import ImpulseResponse
+                        template=zeroResponses[key]
+                        ir[o][s]=ImpulseResponse(copy.copy(template.td),template)
+                    else:
+                        ir[o][s]=response.ImpulseResponse(td[s],time_before_0=time_before_0)
+                        zeroResponses[key]=ir[o][s]
+                else:
+                    ir[o][s]=response.ImpulseResponse(td[s],time_before_0=time_before_0)
                 if not self.CallBack((o*self.Inputs+s)/
                                      (self.Inputs*self.Outputs)*100.0):
                     return None
@@ -153,7 +178,7 @@ class TransferMatrices(list,CallBacker):
         self.ir = ir
         self.td = td
         self._irTimeBeforeZero = time_before_0
-        return copy.deepcopy(self.ir)
+        return self.ir
     def Resample(self,fdp):
         """Resamples to a different set of frequencies
         @param fdp instance of class FrequencyList to resample to

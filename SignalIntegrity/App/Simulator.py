@@ -180,7 +180,7 @@ class Simulator(object):
             self.transferMatriceProcessor=si.td.f.TransferMatricesProcessor(self.transferMatrices)
             SignalIntegrity.App.Preferences['Calculation'].ApplyPreferences()
 
-            progressDialog = ProgressDialog(self.parent,"Frequency Responses",self.transferMatriceProcessor.TransferMatrices,self.transferMatriceProcessor.PrecalculateFrequencyResponses)
+            progressDialog = ProgressDialog(self.parent,"Frequency Responses",self.transferMatriceProcessor.TransferMatrices,self.transferMatriceProcessor.TransferMatrices._FrequencyResponses)
             try:
                 result = progressDialog.GetResult()
                 if result == None:
@@ -192,7 +192,7 @@ class Simulator(object):
 
             def _PrecalculateImpulseReseponses():
                 from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
-                return self.transferMatriceProcessor.PrecalculateImpulseResponses(
+                return self.transferMatriceProcessor.TransferMatrices._ImpulseResponses(
                     [wflm.td.Fs if isinstance(wflm,Waveform) and wflm.td is not None else None for wflm in self.inputWaveformList],time_before_0=SignalIntegrity.App.Project['CalculationProperties'].TimeBeforeZero())
 
             progressDialog = ProgressDialog(self.parent,"Impulse Responses",self.transferMatriceProcessor.TransferMatrices,_PrecalculateImpulseReseponses)

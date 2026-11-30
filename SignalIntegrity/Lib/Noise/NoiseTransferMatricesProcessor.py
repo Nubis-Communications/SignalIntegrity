@@ -51,7 +51,7 @@ class NoiseTransferMatricesProcessor(CallBacker):
         This assumes uncorrelated noise sources so contributions add in
         root-sum-square fashion.
         """
-        fr = self.TransferMatrices.FrequencyResponses()
+        fr = self.TransferMatrices._FrequencyResponses()
         if fr is None:
             return None
         self.Contributions = [[None for _ in range(self.TransferMatrices.Inputs)]
