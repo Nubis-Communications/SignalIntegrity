@@ -541,7 +541,8 @@ class TestSchematicPages(unittest.TestCase):
         path='WhiteNoise.NoiseBandwidth'
         self.assertIsInstance(dialog.NoiseType.control,CalculationPropertyChoices)
         self.assertIsInstance(dialog.Enable.control,CalculationPropertyTrueFalseButton)
-        dialog.rows[path].show.invoke()
+        dialog.SelectPropertyRow(dialog.rows[path])
+        dialog.showSelectedButton.invoke()
         self.assertTrue(device.configuration.configurationFields[path].visible)
         numeric=dialog.rows[path]
         numeric.nativeEntry.focus_force()
@@ -568,7 +569,7 @@ class TestSchematicPages(unittest.TestCase):
         self.assertFalse(dialog.rows[path].shown)
         self.assertTrue(device.configuration.configurationFields[path].visible)
 
-    def test_eye_configuration_binding_and_focus_preserve_row_order(self):
+    def test_eye_configuration_compact_controls_and_selection_actions(self):
         from SignalIntegrity.App.ConfigurationPropertiesDialog import ConfigurationPropertiesDialog
         device=self.configurationDevice(eye=True)
         dialog=ConfigurationPropertiesDialog(device.configuration,self.app.Drawing)
@@ -576,12 +577,50 @@ class TestSchematicPages(unittest.TestCase):
             self.app.root.update()
             order=dialog.GeneralFrame.pack_slaves()
             row=dialog.rows['Color']
-            row.bindingButton.invoke()
+            self.assertTrue(all(propertyRow.show is None and propertyRow.bindingButton is None
+                                for propertyRow in dialog.rows.values()))
+            self.assertTrue(all(propertyRow.bindingEntry is None
+                                for propertyRow in dialog.rows.values()
+                                if not propertyRow.field.reference))
+            self.assertIn('* shown on schematic',dialog.propertyListFrame.winfo_children()[1].cget('text'))
+            row.control.label.event_generate('<Button-1>')
             self.app.root.update()
+            self.assertEqual(dialog.selectedRows,[row])
+            self.assertEqual(row.control.label.cget('relief'),tk.SOLID)
+            other=dialog.rows['Alignment.Levels']
+            dialog.SelectPropertyRow(other,SimpleNamespace(state=0x0004))
+            self.assertEqual(set(dialog.selectedRows),{row,other})
+            with patch.object(dialog,'Notify') as notify:
+                dialog.showSelectedButton.invoke()
+                self.assertTrue(row.field.visible)
+                self.assertTrue(other.field.visible)
+                self.assertIn('*',row.control.label.cget('text'))
+                dialog.contextRow=row
+                dialog.SetContextVisibility(False)
+                self.assertFalse(row.field.visible)
+                self.assertTrue(other.field.visible)
+                self.assertEqual(notify.call_count,2)
+            dialog.SelectPropertyRow(row)
+            row.nativeEntry.focus_force()
+            self.app.root.update()
+            entryString=row.field.EntryString()
+            dialog.textEntrySelectedButton.invoke()
+            self.assertIsNotNone(row.bindingEntry)
+            self.assertEqual(row.entry,row.bindingEntry)
+            self.assertEqual(row.bindingString.get(),entryString)
+            self.assertFalse(row.bindingString.get().startswith('='))
+            self.app.root.update()
+            self.assertEqual(row.focus_get(),row.bindingEntry)
             self.assertEqual(dialog.GeneralFrame.pack_slaves(),order)
             row.Cancel()
             self.assertEqual(dialog.GeneralFrame.pack_slaves(),order)
-            row.bindingButton.invoke()
+            row.control.label.event_generate('<Button-1>')
+            self.app.root.update()
+            with patch.object(dialog.propertyMenu,'tk_popup'):
+                dialog.ShowPropertyMenu(SimpleNamespace(x_root=0,y_root=0),row)
+            dialog.BeginContextTextEntry()
+            self.assertEqual(row.entry,row.bindingEntry)
+            self.assertEqual(row.bindingString.get(),entryString)
             dialog.SaveToPreferencesButton.focus_force()
             self.app.root.update()
             self.assertEqual(dialog.GeneralFrame.pack_slaves(),order)
@@ -608,7 +647,7 @@ class TestSchematicPages(unittest.TestCase):
         finally:
             dialog.destroy()
 
-    def test_grouped_dialogs_keep_native_controls_except_for_bound_fields(self):
+    def test_configuration_dialogs_use_compact_controls_and_preserve_binding(self):
         import SignalIntegrity.App
         from SignalIntegrity.App.ConfigurationPropertiesDialog import ConfigurationPropertiesDialog
         from SignalIntegrity.App.ProjectFile import VariableConfiguration
@@ -623,6 +662,13 @@ class TestSchematicPages(unittest.TestCase):
                 try:
                     self.app.root.update()
                     self.assertIsInstance(dialog.GeneralFrame,tk.LabelFrame)
+                    self.assertTrue(dialog.compactPropertyControls)
+                    self.assertTrue(all(propertyRow.show is None and
+                                        propertyRow.bindingButton is None
+                                        for propertyRow in dialog.rows.values()))
+                    self.assertTrue(all(propertyRow.bindingEntry is None
+                                        for propertyRow in dialog.rows.values()
+                                        if not propertyRow.field.reference))
                     if options.get('eye'):
                         self.assertEqual(dialog.GeneralFrame.master,dialog.LeftFrame)
                         self.assertEqual(dialog.MeasurementsFrame.master,dialog.RightFrame)
@@ -656,7 +702,7 @@ class TestSchematicPages(unittest.TestCase):
                 finally:
                     dialog.destroy()
 
-    def test_boolean_tooltip_does_not_cover_button(self):
+    def test_property_help_uses_fixed_height_dialog_footer_without_tooltip(self):
         from SignalIntegrity.App.ConfigurationPropertiesDialog import ConfigurationPropertiesDialog
         for options in ({},{'current':True},{'eye':True}):
             with self.subTest(options=options):
@@ -666,25 +712,42 @@ class TestSchematicPages(unittest.TestCase):
                     self.app.root.update()
                     row=dialog.RecoverClock if options.get('eye') else dialog.Enable
                     button=row.nativeEntry
+                    initialHelpHeight=dialog.help.winfo_height()
+                    initialDialogHeight=dialog.winfo_height()
+                    initialStatusText=self.app.statusbar.label.cget('text')
+                    def tooltipCount(widget):
+                        return (int(isinstance(widget,tk.Toplevel))+
+                                sum(tooltipCount(child) for child in widget.winfo_children()))
+                    initialTooltipCount=tooltipCount(self.app.root)
                     x,y=button.winfo_width()//2,button.winfo_height()//2
                     initial=device.configuration[row.projectPath]
-                    positions=[]
-                    geometry=tk.Toplevel.wm_geometry
-                    def recordGeometry(window,value=None):
-                        if value is not None and window.master is button:
-                            positions.append((window,value))
-                        return geometry(window,value)
-                    with patch.object(tk.Toplevel,'wm_geometry',autospec=True,side_effect=recordGeometry):
-                        button.event_generate('<Enter>',x=x,y=y)
+                    button.event_generate('<Enter>',x=x,y=y)
+                    self.app.root.update()
+                    self.assertIn(row.field.path,dialog.help.cget('text'))
+                    self.assertEqual(dialog.help.winfo_height(),initialHelpHeight)
+                    self.assertEqual(dialog.winfo_height(),initialDialogHeight)
+                    self.assertEqual(self.app.statusbar.label.cget('text'),initialStatusText)
+                    self.assertEqual(tooltipCount(self.app.root),initialTooltipCount)
+                    if options.get('eye'):
+                        longest=dialog.rows['UpsampleMethod']
+                        longest.control.label.event_generate('<Enter>')
                         self.app.root.update()
-                    self.assertEqual(len(positions),1)
-                    tooltip,position=positions[0]
-                    match=re.fullmatch(r'\+(-?\d+)\+(-?\d+)',position)
-                    self.assertIsNotNone(match)
-                    tipY=int(match.group(2))
-                    buttonY=button.winfo_rooty()
-                    self.assertTrue(tipY+tooltip.winfo_reqheight() <= buttonY or
-                                    tipY >= buttonY+button.winfo_height())
+                        measure=tk.Label(dialog,text=dialog.help.cget('text'),anchor='w',
+                                         justify=tk.LEFT,
+                                         wraplength=int(dialog.help.cget('wraplength')),
+                                         font=dialog.help.cget('font'))
+                        self.assertGreaterEqual(dialog.help.winfo_height(),measure.winfo_reqheight())
+                        self.assertEqual(dialog.winfo_height(),initialDialogHeight)
+                        measure.destroy()
+                    other=next(candidate for candidate in dialog.rows.values()
+                               if candidate is not row and candidate.shown)
+                    other.control.label.event_generate('<Enter>')
+                    self.app.root.update()
+                    self.assertIn(other.field.path,dialog.help.cget('text'))
+                    self.assertEqual(dialog.help.winfo_height(),initialHelpHeight)
+                    self.assertEqual(dialog.winfo_height(),initialDialogHeight)
+                    self.assertEqual(self.app.statusbar.label.cget('text'),initialStatusText)
+                    self.assertEqual(tooltipCount(self.app.root),initialTooltipCount)
                     for expected in (not initial,initial):
                         button.event_generate('<ButtonPress-1>',x=x,y=y)
                         self.app.root.update()
@@ -704,10 +767,13 @@ class TestSchematicPages(unittest.TestCase):
             row=dialog.rows['Color']
             value=device.configuration['Color']
             self.assertEqual(row.nativeEntry.cget('state'),'disabled')
-            self.assertEqual(row.show.cget('state'),'disabled')
-            self.assertEqual(row.bindingButton.cget('state'),'disabled')
-            row.show.invoke()
-            row.bindingButton.invoke()
+            self.assertIsNone(row.show)
+            self.assertIsNone(row.bindingButton)
+            dialog.SelectPropertyRow(row)
+            self.assertEqual(dialog.showSelectedButton.cget('state'),'disabled')
+            self.assertEqual(dialog.hideSelectedButton.cget('state'),'disabled')
+            self.assertEqual(dialog.textEntrySelectedButton.cget('state'),'disabled')
+            dialog.SetSelectedVisibility(True)
             self.assertFalse(row.field.visible)
             self.assertFalse(row.field.reference)
             self.assertEqual(device.configuration['Color'],value)

@@ -19,6 +19,7 @@
 
 import ast
 import os
+import sys
 import tempfile
 import tkinter as tk
 import tkinter.font as tkfont
@@ -871,6 +872,45 @@ class TestTheme(unittest.TestCase):
             with patch.object(FilePicker.filedialog, nativeName, return_value='') as native:
                 self.assertIsNone(wrapper(parent=self.root, title='Select'))
                 native.assert_called_once_with(parent=self.root, title='Select')
+
+    def test_native_x11_file_dialog_geometry_scales_and_stays_on_screen(self):
+        from SignalIntegrity.App.FilePicker import _ScaledNativeFileDialogGeometry
+        self.assertEqual(
+            _ScaledNativeFileDialogGeometry('500x400+700+500',500,400,2.0,900,700),
+            '820x620+80+80'
+        )
+
+    def test_native_x11_file_dialog_resizes_before_first_expose(self):
+        if (not os.name == 'posix' or not sys.platform.startswith('linux') or
+                self.root.tk.call('tk','windowingsystem') != 'x11'):
+            self.skipTest('Native file dialog resizing is specific to Linux/X11')
+        from SignalIntegrity.App.FilePicker import _ConfigureNativeX11FileDialogResize
+        originalScaling=self.root.tk.call('tk','scaling')
+        dialog=None
+        try:
+            self.root.tk.call('tk','scaling',2.0*96.0/72.0)
+            _ConfigureNativeX11FileDialogResize(self.root)
+            dialog=tk.Toplevel(self.root,class_='TkFDialog')
+            content=tk.Frame(dialog,width=320,height=180)
+            content.pack(fill='both',expand=True)
+            dialog.pack_propagate(False)
+            dialog.geometry('320x180+100+100')
+            self.root.update_idletasks()
+            expectedWidth=min(round(dialog.winfo_reqwidth()*2.0),
+                              self.root.winfo_screenwidth()-80)
+            expectedHeight=min(round(dialog.winfo_reqheight()*2.0),
+                               self.root.winfo_screenheight()-80)
+            exposedSizes=[]
+            dialog.bind('<Expose>',lambda event: exposedSizes.append(
+                (dialog.winfo_width(),dialog.winfo_height())))
+            dialog.deiconify()
+            self.root.update()
+            self.assertTrue(exposedSizes)
+            self.assertEqual(exposedSizes[0],(expectedWidth,expectedHeight))
+        finally:
+            if dialog is not None:
+                dialog.destroy()
+            self.root.tk.call('tk','scaling',originalScaling)
 
     def test_themed_message_boxes_preserve_answers_and_custom_colors(self):
         from SignalIntegrity.App import MessageBox

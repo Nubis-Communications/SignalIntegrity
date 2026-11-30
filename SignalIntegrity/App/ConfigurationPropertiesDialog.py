@@ -22,7 +22,6 @@ import tkinter as tk
 from SignalIntegrity.App import MessageBox as messagebox
 from SignalIntegrity.App import CalculationPropertiesProject as controls
 from SignalIntegrity.App.ConfigurationProperty import ConfigurationError, BrowseConfigurationFile, OfferConfigurationVariable
-from SignalIntegrity.App.MenuSystemHelpers import ToolTip
 
 
 def ConfigurationPropertiesDialog(configuration,parent):
@@ -39,6 +38,8 @@ def ConfigurationPropertiesDialog(configuration,parent):
 
 
 class ConfigurationDialog(controls.PropertiesDialog):
+    compactPropertyControls=True
+
     def __init__(self,parent,project,top,title):
         controls.PropertiesDialog.__init__(self,parent,project,top,title)
         self.app=parent
@@ -48,24 +49,141 @@ class ConfigurationDialog(controls.PropertiesDialog):
         self.preview=hasattr(parent,'UpdatePicture')
         self.rows={}
         self.browsing=False
-        self.help=tk.Label(self,anchor='w',justify=tk.LEFT,wraplength=950)
-        self.help.pack(side=tk.TOP,fill=tk.X,padx=6)
+        self.selectedRows=[]
+        self.selectionAnchor=None
+        self.contextRow=None
+        if self.compactPropertyControls:
+            self.CreatePropertyActions()
+        self.help=tk.Label(self,anchor='w',justify=tk.LEFT,wraplength=950,height=6)
+        self.help.pack(side=tk.BOTTOM,fill=tk.X,padx=6)
         self.error=tk.Label(self,anchor='w',justify=tk.LEFT,wraplength=950,fg='red')
         self.error.pack(side=tk.TOP,fill=tk.X,padx=6)
         self.protocol('WM_DELETE_WINDOW',self.Close)
 
+    def ShowPropertyHelp(self,field):
+        self.help.configure(text=field.Help()+'\n'+field.DisplayString())
+
     def FinishConfiguration(self):
         self.SaveToPreferencesButton.configure(command=self.SavePreferences,
                                                state='disabled' if self.readOnly else 'normal')
-        tk.Label(self,text='=: bind to a system variable',
-                 anchor='w').pack(side=tk.TOP,fill=tk.X,padx=6)
+        if not self.compactPropertyControls:
+            tk.Label(self,text='=: bind to a system variable',
+                     anchor='w').pack(side=tk.TOP,fill=tk.X,padx=6)
         tk.Button(self,text='Close',command=self.Close).pack(side=tk.BOTTOM,pady=3)
         self.RefreshConfiguration()
         controls.PropertiesDialog.Finish(self)
 
+    def CreatePropertyActions(self):
+        frame=tk.Frame(self.propertyListFrame)
+        frame.pack(side=tk.TOP,fill=tk.X)
+        self.selectionStatus=tk.Label(frame,text='Click a property label to select it')
+        self.selectionStatus.pack(side=tk.LEFT,fill=tk.X,expand=True)
+        self.showSelectedButton=tk.Button(frame,text='Show',command=lambda:self.SetSelectedVisibility(True))
+        self.showSelectedButton.pack(side=tk.LEFT)
+        self.hideSelectedButton=tk.Button(frame,text='Hide',command=lambda:self.SetSelectedVisibility(False))
+        self.hideSelectedButton.pack(side=tk.LEFT)
+        self.textEntrySelectedButton=tk.Button(frame,text='Text Entry',command=self.BeginSelectedTextEntry)
+        self.textEntrySelectedButton.pack(side=tk.LEFT)
+        tk.Label(self.propertyListFrame,
+                 text='Ctrl-click adds/removes selections; Shift-click selects a range. Right-click for actions. '
+                      '* shown on schematic; = variable-bound',
+                 anchor='w',justify=tk.LEFT,wraplength=950).pack(side=tk.TOP,fill=tk.X,padx=4)
+        self.propertyMenu=tk.Menu(self,tearoff=0)
+        self.propertyMenu.add_command(label='Show on schematic',
+                                      command=lambda:self.SetContextVisibility(True))
+        self.propertyMenu.add_command(label='Hide from schematic',
+                                      command=lambda:self.SetContextVisibility(False))
+        self.propertyMenu.add_separator()
+        self.propertyMenu.add_command(label='Text Entry...',
+                                      command=self.BeginContextTextEntry)
+        self.UpdatePropertyActions()
+
+    def SelectPropertyRow(self,row,event=None):
+        state=0 if event is None else event.state
+        activeRows=[candidate for candidate in self.rows.values() if candidate.shown]
+        if state & 0x0001 and self.selectionAnchor in activeRows:
+            start,end=sorted((activeRows.index(self.selectionAnchor),activeRows.index(row)))
+            self.selectedRows=activeRows[start:end+1]
+        elif state & 0x0004:
+            if row in self.selectedRows:
+                self.selectedRows.remove(row)
+            else:
+                self.selectedRows.append(row)
+            self.selectionAnchor=row
+        else:
+            self.selectedRows=[row]
+            self.selectionAnchor=row
+        self.UpdatePropertyActions()
+        return 'break'
+
+    def ShowPropertyMenu(self,event,row):
+        if row not in self.selectedRows:
+            self.SelectPropertyRow(row)
+        self.contextRow=row
+        canEdit=not self.readOnly and not row.readOnly
+        self.propertyMenu.entryconfigure('Show on schematic',
+                                         state='disabled' if self.readOnly else 'normal')
+        self.propertyMenu.entryconfigure('Hide from schematic',
+                                         state='disabled' if self.readOnly else 'normal')
+        self.propertyMenu.entryconfigure('Text Entry...',
+                                         state='disabled' if not canEdit else 'normal')
+        self.propertyMenu.tk_popup(event.x_root,event.y_root)
+        return 'break'
+
+    def SetSelectedVisibility(self,visible):
+        if self.readOnly:
+            return
+        changed=False
+        for row in self.selectedRows:
+            changed=self.SetPropertyVisibility(row,visible) or changed
+        if changed:
+            self.Notify()
+
+    def SetContextVisibility(self,visible):
+        if self.readOnly or self.contextRow is None:
+            return
+        if self.SetPropertyVisibility(self.contextRow,visible):
+            self.Notify()
+
+    @staticmethod
+    def SetPropertyVisibility(row,visible):
+        if row.field.visible==visible:
+            return False
+        row.field.visible=visible
+        row.UpdatePropertyMarker()
+        return True
+
+    def BeginSelectedTextEntry(self):
+        if len(self.selectedRows)==1:
+            self.selectedRows[0].BeginBinding()
+        else:
+            self.selectionStatus.configure(text='Select one property to enter text')
+
+    def BeginContextTextEntry(self):
+        if self.contextRow is not None:
+            self.contextRow.BeginBinding()
+
+    def UpdatePropertyActions(self):
+        if not self.compactPropertyControls:
+            return
+        self.selectedRows=[row for row in self.selectedRows if row.shown]
+        selected=set(self.selectedRows)
+        for row in self.rows.values():
+            row.SetSelected(row in selected)
+        count=len(self.selectedRows)
+        self.selectionStatus.configure(
+            text=(f'{count} properties selected' if count else
+                  'Click a property label to select it'))
+        editable=(not self.readOnly and count==1 and not self.selectedRows[0].readOnly)
+        self.showSelectedButton.configure(state='disabled' if self.readOnly or not count else 'normal')
+        self.hideSelectedButton.configure(state='disabled' if self.readOnly or not count else 'normal')
+        self.textEntrySelectedButton.configure(state='normal' if editable else 'disabled')
+
     def RefreshConfiguration(self):
         for row in self.rows.values():
             row.Refresh()
+        if self.compactPropertyControls:
+            self.UpdatePropertyActions()
 
         def arrange(frame):
             containsRows=False
@@ -125,11 +243,16 @@ class ConfigurationProperty(tk.Frame):
         self.focusCallback=None
         self.shown=True
         self.pack(side=tk.TOP,fill=tk.X)
-        self.showVariable=tk.BooleanVar(value=self.field.visible)
-        self.show=tk.Checkbutton(self,variable=self.showVariable,command=self.ToggleVisibility)
-        self.show.pack(side=tk.LEFT)
-        self.bindingButton=tk.Button(self,text='=',width=2,command=self.BeginBinding)
-        self.bindingButton.pack(side=tk.RIGHT,padx=2)
+        self.compactControls=self.dialog.compactPropertyControls
+        self.showVariable=None
+        self.show=None
+        self.bindingButton=None
+        if not self.compactControls:
+            self.showVariable=tk.BooleanVar(value=self.field.visible)
+            self.show=tk.Checkbutton(self,variable=self.showVariable,command=self.ToggleVisibility)
+            self.show.pack(side=tk.LEFT)
+            self.bindingButton=tk.Button(self,text='=',width=2,command=self.BeginBinding)
+            self.bindingButton.pack(side=tk.RIGHT,padx=2)
         self.browseButton=None
         if self.field.type=='file':
             self.browseButton=tk.Button(self,text='...',width=2,command=self.Browse)
@@ -140,31 +263,59 @@ class ConfigurationProperty(tk.Frame):
         self.control.pack_configure(side=tk.LEFT,fill=tk.X,expand=True)
         self.nativeEntry=self.control.entry
         self.bindingString=tk.StringVar()
-        self.bindingEntry=tk.Entry(self.control,textvariable=self.bindingString,
-                                   width=controls.CalculationProperty.entryWidth)
-        for entry in (self.nativeEntry,self.bindingEntry):
-            if isinstance(entry,tk.Entry):
-                entry.bindtags((str(entry),entry.winfo_class(),'all'))
-                entry.bind('<Return>',lambda event:self.Commit())
-                entry.bind('<Tab>',lambda event:self.Commit())
-                entry.bind('<Escape>',lambda event:self.Cancel())
-                entry.bind('<FocusOut>',lambda event:self.LoseFocus())
-                entry.bind('<Button-1>',lambda event:None)
-                entry.bind('<Double-Button-1>',lambda event:None)
+        self.bindingEntry=None
+        if not self.compactControls or self.field.reference:
+            self.CreateBindingEntry()
+        self.labelText=text+': '
+        self.UpdatePropertyMarker()
+        if self.compactControls:
+            self.control.label.bind('<Button-1>',lambda event:self.dialog.SelectPropertyRow(self,event),add='+')
+            self.BindContextMenu(self)
         if self.field.type=='file':
             self.nativeEntry.bind('<Button-1>',lambda event:self.Browse())
-        help=self.field.Help()
-        for widget in (self.control.label,self.nativeEntry,self.bindingEntry):
-            ToolTip.createToolTip(widget,help)
-            widget.bind('<Enter>',lambda event:self.dialog.help.configure(
-                text=self.field.Help()+'\n'+self.field.DisplayString()),add='+')
-        ToolTip.createToolTip(self.show,'Show this property next to the device on the schematic.')
-        ToolTip.createToolTip(self.bindingButton,'Enter =system_variable_name. Enter a literal to restore the normal control.')
+        for widget in (self.control.label,self.nativeEntry):
+            widget.bind('<Enter>',lambda event:self.dialog.ShowPropertyHelp(self.field),add='+')
         self.Refresh()
+
+    def CreateBindingEntry(self):
+        if self.bindingEntry is not None:
+            return
+        self.bindingEntry=tk.Entry(self.control,textvariable=self.bindingString,
+                                   width=controls.CalculationProperty.entryWidth)
+        self.bindingEntry.bindtags((str(self.bindingEntry),self.bindingEntry.winfo_class(),'all'))
+        self.bindingEntry.bind('<Return>',lambda event:self.Commit())
+        self.bindingEntry.bind('<Tab>',lambda event:self.Commit())
+        self.bindingEntry.bind('<Escape>',lambda event:self.Cancel())
+        self.bindingEntry.bind('<FocusOut>',lambda event:self.LoseFocus())
+        self.bindingEntry.bind('<Button-1>',lambda event:None)
+        self.bindingEntry.bind('<Double-Button-1>',lambda event:None)
+        if self.compactControls:
+            self.BindContextMenu(self.bindingEntry)
+        self.BindStatusHelp(self.bindingEntry)
+
+    def BindStatusHelp(self,widget):
+        widget.bind('<Enter>',lambda event:self.dialog.ShowPropertyHelp(self.field),add='+')
+
+    def BindContextMenu(self,widget):
+        widget.bind('<Button-3>',lambda event:self.dialog.ShowPropertyMenu(event,self),add='+')
+        for child in widget.winfo_children():
+            self.BindContextMenu(child)
+
+    def UpdatePropertyMarker(self):
+        if not self.compactControls or not hasattr(self,'control'):
+            return
+        marker=(' *' if self.field.visible else '')+(' =' if self.field.reference else '')
+        self.control.label.configure(text=self.labelText+marker)
+
+    def SetSelected(self,selected):
+        if self.compactControls:
+            self.control.label.configure(relief=tk.SOLID if selected else tk.FLAT,
+                                         borderwidth=1 if selected else 0)
 
     @property
     def entry(self):
-        return self.bindingEntry if self.bindingEntry.winfo_manager() else self.nativeEntry
+        return (self.bindingEntry if self.bindingEntry is not None and self.bindingEntry.winfo_manager()
+                else self.nativeEntry)
 
     def SetReadOnly(self,readOnly=False):
         self.explicitReadOnly=readOnly
@@ -208,14 +359,19 @@ class ConfigurationProperty(tk.Frame):
                 except ConfigurationError as error:
                     self.dialog.error.configure(text=str(error))
         self.readOnly=self.dialog.readOnly or self.explicitReadOnly or computed
-        self.showVariable.set(field.visible)
-        self.show.configure(state='disabled' if self.dialog.readOnly else 'normal')
-        self.bindingButton.configure(state='disabled' if self.readOnly else 'normal')
+        self.UpdatePropertyMarker()
+        if self.show is not None:
+            self.showVariable.set(field.visible)
+            self.show.configure(state='disabled' if self.dialog.readOnly else 'normal')
+        if self.bindingButton is not None:
+            self.bindingButton.configure(state='disabled' if self.readOnly else 'normal')
         if self.browseButton is not None:
             self.browseButton.configure(state='disabled' if self.readOnly else 'normal')
         self.nativeEntry.pack_forget()
-        self.bindingEntry.pack_forget()
+        if self.bindingEntry is not None:
+            self.bindingEntry.pack_forget()
         if (field.reference and not computed) or self.bindingEditing:
+            self.CreateBindingEntry()
             self.bindingString.set(text)
             self.bindingEntry.pack(side=tk.LEFT,expand=True,fill=tk.X)
             self.bindingEntry.configure(state='readonly' if self.readOnly else 'normal')
@@ -246,9 +402,11 @@ class ConfigurationProperty(tk.Frame):
     def BeginBinding(self):
         if self.readOnly:
             return
+        self.CreateBindingEntry()
         self.bindingEditing=True
         self.Refresh()
-        self.bindingString.set('='+self.field.reference)
+        if not self.compactControls:
+            self.bindingString.set('='+self.field.reference)
         self.bindingEntry.focus_set()
         self.bindingEntry.icursor(tk.END)
 
