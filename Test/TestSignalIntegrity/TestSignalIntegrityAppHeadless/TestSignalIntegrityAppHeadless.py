@@ -191,14 +191,25 @@ class TestSignalIntegrityAppHeadlessTest(unittest.TestCase):
                         app.statusbar=Mock()
                         simulator=Simulator(app)
                         simulator.UpdateEyeDiagrams=Mock(return_value=[])
+                        simulator.SimulatorDialog=Mock(return_value=Mock())
+                        simulator.UpdateWaveforms=Mock()
+                        outputWaveforms=[]
+                        processWaveforms=simulator._ProcessWaveforms
+                        def captureWaveforms():
+                            waveforms=processWaveforms()
+                            outputWaveforms.extend(waveforms)
+                            return waveforms
+                        simulator._ProcessWaveforms=Mock(side_effect=captureWaveforms)
                         progress=lambda parent,title,owner,calculate,**kwargs:SimpleNamespace(GetResult=calculate)
                         with patch('SignalIntegrity.App.Simulator.ProgressDialog',side_effect=progress):
-                            result=simulator.VirtualProbe()
+                            simulator.VirtualProbe()
+                        self.assertEqual(simulator.sourceNames,['PM','MM'])
+                        self.assertAlmostEqual(outputWaveforms[0][100],1.)
                     else:
                         result=app.VirtualProbe()
-                self.assertTrue(result)
-                self.assertEqual(result['source names'],['PM','MM'])
-                self.assertAlmostEqual(result['output waveforms'][0][100],1.)
+                        self.assertTrue(result)
+                        self.assertEqual(result['source names'],['PM','MM'])
+                        self.assertAlmostEqual(result['output waveforms'][0][100],1.)
 
     def testTransferMatricesUseSameNetlistAsLabels(self):
         import SignalIntegrity.App
