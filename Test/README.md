@@ -12,8 +12,16 @@ The root `pytest.ini` configuration selects `TestSignalIntegrity/TestAll.py`, wh
 collects the unittest cases from the test modules. It uses Python-level output
 capture because file-descriptor capture can intermittently disrupt Tk on Windows.
 Output written directly to file descriptors is not captured by default.
+Successful subtests do not print individual progress markers in normal or quiet
+pytest runs. The unittest runner buffers test output and shows it when a test
+fails.
 
-GUI regressions, including Linux display scaling, compact variable controls,
+Serial and parallel pytest runs use temporary copies of preferences, leaving the
+user's saved settings (including caching) unchanged. The schematic-page GUI
+tests also isolate preferences when run directly with unittest.
+
+GUI regressions, including result-window stacking above the schematic without
+permanent always-on-top behavior, Linux display scaling, compact variable controls,
 noise spectral-density export to files usable by noise sources, and
 measurement-table section label contrast across theme palettes and live theme
 changes, in

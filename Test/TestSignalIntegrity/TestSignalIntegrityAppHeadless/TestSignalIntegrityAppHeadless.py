@@ -22,6 +22,7 @@ TestSignalIntegrityAppHeadless.py
 import unittest
 import os
 import math
+import tempfile
 from unittest.mock import patch
 
 class TestSchematicPageLookups(unittest.TestCase):
@@ -65,6 +66,48 @@ class TestSchematicPageLookups(unittest.TestCase):
                 self.assertEqual(drawings[1]['Schematic'].Device('R2').Property('r')['Value'],'100')
                 self.assertIsNone(self.project['Drawing.Schematic'].Device('missing'))
         self.assertIsNone(SchematicConfiguration().Device('R1'))
+
+    def test_save_read_only_headless_project_with_arguments(self):
+        from SignalIntegrity.App.ProjectFileBase import ProjectFileBase
+        cwd=os.getcwd()
+        self.addCleanup(os.chdir,cwd)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                source=os.path.join(directory,'source.si')
+                destination=os.path.join(directory,'saved.si')
+                ProjectFileBase.Write(self.project,source)
+                self.assertTrue(self.app.OpenProjectFile(source,args={'EndFrequency':1e9}))
+                self.assertTrue(self.app.ReadOnly())
+                self.app.SaveProjectToFile(destination)
+                saved=ProjectFileBase('si').Read(destination)
+                self.assertIn('<EndFrequency>1000000000.0</EndFrequency>',
+                              ''.join(saved.LinesInFile(destination)))
+            finally:
+                os.chdir(cwd)
+
+    def test_save_legacy_waveform_processor_picture(self):
+        from SignalIntegrity.App.Device import DeviceWaveformProcessorVariable
+        cwd=os.getcwd()
+        source=os.path.abspath(os.path.join(os.path.dirname(__file__),'..',
+            'TestWaveformProcessor','WaveformProcessorTestTwoProbe_nonlin_source_parameterized.si'))
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                self.assertTrue(self.app.OpenProjectFile(source,args={'NLS1_scale':8}))
+                processor=next(device for device in self.app.Drawing.schematic.deviceList
+                               if isinstance(device,DeviceWaveformProcessorVariable))
+                self.assertEqual(processor.partPicture.partPictureSelected,0)
+                origin=processor.partPicture.current.origin
+                script=processor['script'].GetValue()
+                destination=os.path.join(directory,'saved.si')
+                self.app.SaveProjectToFile(destination)
+                self.assertTrue(self.app.OpenProjectFile(destination))
+                processor=next(device for device in self.app.Drawing.schematic.deviceList
+                               if isinstance(device,DeviceWaveformProcessorVariable))
+                self.assertEqual(processor.partPicture.partPictureSelected,0)
+                self.assertEqual(processor.partPicture.current.origin,origin)
+                self.assertEqual(processor['script'].GetValue(),script)
+            finally:
+                os.chdir(cwd)
 
     def test_stimulus_attachment_is_page_local_on_shared_named_net(self):
         import copy
@@ -246,6 +289,190 @@ class TestSignalIntegrityAppHeadlessTest(unittest.TestCase):
         self.assertEqual(result['output waveform labels'],withoutEyes['output waveform labels'])
         for wf,reference in zip(result['output waveforms'],withoutEyes['output waveforms']):
             self.assertEqual(wf,reference,'calculating eye diagrams changed the waveforms')
+
+    def testSavedVirtualProbeResults(self):
+        import numpy as np
+        from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHeadless
+        app=self.OpenProject(self.virtualProbeProject)
+        result=app.VirtualProbe(EyeDiagrams=True)
+        self.assertTrue(result)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                filename=os.path.join(directory,'results.si')
+                app.SaveProjectToFile(filename,saveResults=True)
+                reopened=SignalIntegrityAppHeadless()
+                self.assertTrue(reopened.OpenProjectFile(filename))
+                restored=reopened.GetSavedResults()
+                self.assertEqual(restored['type'],'virtual probe')
+                self.assertEqual(restored['output waveform labels'],result['output waveform labels'])
+                self.assertEqual(restored['output waveforms'],result['output waveforms'])
+                self.assertEqual(list(restored['transfer matrices'].f),list(result['transfer matrices'].f))
+                self.assertEqual(restored['transfer matrices'].f.EvenlySpaced(),
+                                 result['transfer matrices'].f.EvenlySpaced())
+                np.testing.assert_array_equal(restored['transfer matrices'],result['transfer matrices'])
+                originalEye=result.EyeDiagram('Vout2')
+                restoredEye=restored.EyeDiagram('Vout2')
+                np.testing.assert_array_equal(restoredEye.BitMap(),originalEye.BitMap())
+                np.testing.assert_array_equal(np.asarray(restoredEye.Image()),np.asarray(originalEye.Image()))
+                self.assertEqual(restoredEye.sampledWf,originalEye.sampledWf)
+                self.assertTrue(reopened.OpenProjectFile(filename,args={'EndFrequency':1e9}))
+                self.assertIsNone(reopened.GetSavedResults())
+                reopened.SaveProject()
+                self.assertTrue(reopened.OpenProjectFile(filename))
+                self.assertIsNone(reopened.GetSavedResults())
+            finally:
+                os.chdir(self.cwd)
+
+    def testOptionalSavedCalculationResults(self):
+        app=self.OpenProject(self.virtualProbeProject)
+        result=app.VirtualProbe()
+        self.assertTrue(result)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                filename=os.path.join(directory,'results.si')
+                app.SaveProjectToFile(filename,saveResults=False)
+                self.assertIsNone(app.GetSavedResults())
+                app.SaveProject(saveResults=True)
+                self.assertEqual(app.GetSavedResults()['output waveforms'],result['output waveforms'])
+                self.assertTrue(app.OpenProjectFile(filename))
+                app.SaveProject(saveResults=True)
+                self.assertEqual(app.GetSavedResults()['output waveforms'],result['output waveforms'])
+                app.SaveProject()
+                self.assertIsNone(app.GetSavedResults())
+                self.assertTrue(app.OpenProjectFile(os.path.join(self.root,self.virtualProbeProject)))
+                self.assertTrue(app.VirtualProbe())
+                app.SaveProjectToFile(filename)
+                self.assertIsNone(app.GetSavedResults())
+                app.SaveProject(True)
+                self.assertIsNotNone(app.GetSavedResults())
+                app.SaveProject(saveResults=False)
+                self.assertTrue(app.OpenProjectFile(filename))
+                self.assertIsNone(app.GetSavedResults())
+                with self.assertRaises(ValueError):
+                    app.SaveProject(saveResults=True)
+                with self.assertRaises(ValueError):
+                    app.SaveProject(results=result,saveResults=True)
+                with self.assertRaises(TypeError):
+                    app.SaveProject(saveResults='yes')
+            finally:
+                os.chdir(self.cwd)
+
+    def testRetainedCalculationResultsInvalidated(self):
+        app=self.OpenProject(self.virtualProbeProject)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                filename=os.path.join(directory,'results.si')
+                for change in ('variables','open','arguments','failure','exception'):
+                    with self.subTest(change=change):
+                        self.assertTrue(app.VirtualProbe())
+                        app.SaveProjectToFile(filename,saveResults=True)
+                        if change == 'variables':
+                            app.SetVariables({'EndFrequency':1e9})
+                        elif change == 'open':
+                            self.assertTrue(app.OpenProjectFile(os.path.join(self.root,self.virtualProbeProject)))
+                        elif change == 'arguments':
+                            self.assertTrue(app.OpenProjectFile(filename,args={'EndFrequency':1e9}))
+                        elif change == 'failure':
+                            with patch.object(app,'CheckEquations',return_value=False):
+                                self.assertFalse(app.VirtualProbe())
+                        else:
+                            with patch.object(app,'CheckEquations',side_effect=RuntimeError('test failure')):
+                                with self.assertRaises(RuntimeError):
+                                    app.VirtualProbe()
+                        self.assertIsNone(app.GetSavedResults())
+                        with self.assertRaises(ValueError):
+                            app.SaveProject(saveResults=True)
+                        self.assertTrue(app.OpenProjectFile(os.path.join(self.root,self.virtualProbeProject)))
+            finally:
+                os.chdir(self.cwd)
+
+    def testSaveLatestCalculationType(self):
+        examples='SignalIntegrity/App/Examples/'
+        cases=[(examples+'RC.si','Simulate',{}),
+               (self.virtualProbeProject,'TransferParameters',{}),
+               (self.networkAnalyzerModelProject,'CalculateSParameters',{}),
+               (self.networkAnalyzerModelProject,'SimulateNetworkAnalyzerModel',{}),
+               (self.deembedProject,'Deembed',{}),
+               ('Test/TestSignalIntegrity/TestVNACalibrationObject/TDRCalibration.si',
+                'CalculateErrorTerms',{})]
+        for project,method,kwargs in cases:
+            with self.subTest(method=method),tempfile.TemporaryDirectory() as directory:
+                try:
+                    app=self.OpenProject(project)
+                    result=self.Calculate(app,method,**kwargs)
+                    self.assertTrue(result)
+                    filename=os.path.join(directory,'results.si')
+                    app.SaveProjectToFile(filename,True)
+                    self.assertTrue(app.OpenProjectFile(filename))
+                    restored=app.GetSavedResults()
+                    self.assertEqual(restored['type'],result['type'])
+                    self.assertEqual(set(restored),set(result))
+                    if 'output waveforms' in result:
+                        self.assertEqual(restored['output waveforms'],result['output waveforms'])
+                    if 's-parameters' in result:
+                        original=result['s-parameters']
+                        actual=restored['s-parameters']
+                        if not isinstance(original,list):
+                            original,actual=[original],[actual]
+                        for expected,loaded in zip(original,actual):
+                            self.assertEqual([loaded[n] for n in range(len(loaded))],
+                                             [expected[n] for n in range(len(expected))])
+                    if 'error terms' in result:
+                        self.assertEqual([terms.ET for terms in restored['error terms'].ET],
+                                         [terms.ET for terms in result['error terms'].ET])
+                finally:
+                    os.chdir(self.cwd)
+
+    def testSavedFrequencyMetadata(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.App.ResultPersistence import EncodeResults,DecodeResults
+        from SignalIntegrity.Lib.FrequencyDomain.FrequencyList import EvenlySpacedFrequencyList,FrequencyList
+        from SignalIntegrity.Lib.FrequencyDomain.SpectralDensity import SpectralDensity
+        from SignalIntegrity.Lib.FrequencyDomain.TransferMatrices import TransferMatrices
+        from SignalIntegrity.Lib.SParameters.SParameters import SParameters
+        for frequencies in (EvenlySpacedFrequencyList(1e9,1),FrequencyList([0.,1e9])):
+            with self.subTest(even=frequencies.EvenlySpaced()):
+                data=[[[0.1]],[[0.2]]]
+                result=Result('simulation',{'s-parameters':SParameters(frequencies,data),
+                    'transfer matrices':TransferMatrices(frequencies,data),
+                    'spectrum':SpectralDensity(frequencies,[0.1,0.2])})
+                restored=DecodeResults(EncodeResults(result))
+                for actual in (restored['s-parameters'].f(),restored['transfer matrices'].f,
+                               restored['spectrum'].m_f):
+                    self.assertEqual(list(actual),list(frequencies))
+                    self.assertEqual(actual.EvenlySpaced(),frequencies.EvenlySpaced())
+
+    def testSavedSParameterResults(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHeadless
+        from SignalIntegrity.Lib.SParameters.SParameters import SParameters
+        sp=SParameters([0.,1e9],[[[0.1+0.2j]],[[0.3-0.4j]]],75.,picture='picture')
+        result=Result('s-parameters',{'s-parameters':sp,'file names':'example.s1p'})
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                filename=os.path.join(directory,'results.si')
+                self.OpenProject(self.virtualProbeProject).SaveProjectToFile(filename,results=result)
+                reopened=SignalIntegrityAppHeadless()
+                self.assertTrue(reopened.OpenProjectFile(filename))
+                restored=reopened.GetSavedResults()
+                self.assertEqual(restored['type'],'s-parameters')
+                self.assertEqual(restored['file names'],'example.s1p')
+                self.assertEqual(restored['s-parameters'].m_Z0,75.)
+                self.assertEqual(restored['s-parameters'].picture,'picture')
+                self.assertEqual(restored['s-parameters'][1],sp[1])
+                with self.assertRaises(ValueError):
+                    reopened.SaveProject(results=[])
+                self.assertIsNotNone(reopened.GetSavedResults())
+                reopened.SetVariables({'EndFrequency':2e9})
+                self.assertIsNone(reopened.GetSavedResults())
+                self.assertTrue(reopened.OpenProjectFile(filename))
+                self.assertTrue(reopened.OpenProjectFile(filename,writable=True))
+                self.assertIsNotNone(reopened.GetSavedResults())
+                reopened.SaveProject()
+                self.assertTrue(reopened.OpenProjectFile(filename))
+                self.assertIsNone(reopened.GetSavedResults())
+            finally:
+                os.chdir(self.cwd)
 
     def testVirtualProbeLogarithmicFrequencies(self):
         """VirtualProbe resamples the transfer matrices when the frequency list is not evenly spaced"""

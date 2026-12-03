@@ -34,6 +34,7 @@ from SignalIntegrity.Lib.Test.TestHelpers import PlotTikZ
 import SignalIntegrity.App.Project
 
 import math
+from matplotlib.transforms import nonsingular
 from numpy import mean,std
 
 class SimulatorDialog(tk.Toplevel):
@@ -219,6 +220,13 @@ class SimulatorDialog(tk.Toplevel):
         self.plt.autoscale(True)
         self.f.canvas.draw()
 
+    def SetPlotLimits(self,setLimits,lower,upper):
+        if lower is None and upper is None:
+            return
+        if lower is not None and lower == upper:
+            lower,upper=nonsingular(lower,upper,expander=0.05)
+        setLimits(lower,upper)
+
     def PlotWaveformsFrequencyContent(self,density=False):
         self.lift(self.parent.parent)
         self.plt.cla()
@@ -266,11 +274,7 @@ class SimulatorDialog(tk.Toplevel):
                                 self.minx=value/freqLabelDivisor
                                 break
 
-            if self.minx != None:
-                self.plt.set_xlim(left=self.minx)
-
-            if self.maxx != None:
-                self.plt.set_xlim(right=self.maxx)
+            self.SetPlotLimits(self.plt.set_xlim,self.minx,self.maxx)
 
         if density:
             self.plotLabel.config(text='Spectral Density')
@@ -314,10 +318,7 @@ class SimulatorDialog(tk.Toplevel):
             self.miny=minv
             self.maxy=maxv
 
-        if self.miny != None:
-            self.plt.set_ylim(bottom=self.miny)
-        if self.maxy != None:
-            self.plt.set_ylim(top=self.maxy)
+        self.SetPlotLimits(self.plt.set_ylim,self.miny,self.maxy)
 
         if self.ShowGridsDoer.Bool():
             self.plt.grid(True, 'both')
@@ -330,11 +331,13 @@ class SimulatorDialog(tk.Toplevel):
 
         return self
 
-    def UpdateWaveforms(self,waveformList, waveformNamesList,waveformTypes=None):
+    def UpdateWaveforms(self,waveformList, waveformNamesList,waveformTypes=None,waveformColorIndices=None):
         # waveformTypes is either None, or a list of strings per waveform where each element is either 'dots' or 'lines'
+        # waveformColorIndices preserves positions in the color cycle when displaying a subset.
         self.totalwaveformList=waveformList
         self.totalwaveformNamesList=waveformNamesList
         self.totalwaveformTypesList=waveformTypes
+        self.totalwaveformColorIndices=waveformColorIndices
         # ------
         self.SelectionDoerList = [Doer(lambda x=s: self.onSelection(x)) for s in range(len(self.totalwaveformNamesList))]
         # ------
@@ -374,7 +377,8 @@ class SimulatorDialog(tk.Toplevel):
             if self.SelectionDoerList[si].Bool():
                 self.waveformList.append(self.totalwaveformList[si])
                 self.waveformNamesList.append(self.totalwaveformNamesList[si])
-                self.waveformColorIndexList.append(colors[si%len(colors)])
+                colorIndex=si if self.totalwaveformColorIndices is None else self.totalwaveformColorIndices[si]
+                self.waveformColorIndexList.append(colors[colorIndex%len(colors)])
                 self.waveformTypesList.append(self.totalwaveformTypesList[si] if self.totalwaveformTypesList != None else 'lines')
 
         if len(self.waveformList) == 1:
@@ -465,11 +469,7 @@ class SimulatorDialog(tk.Toplevel):
             self.minx=mint
             self.maxx=maxt
 
-        if self.minx != None:
-            self.plt.set_xlim(left=self.minx)
-
-        if self.maxx != None:
-            self.plt.set_xlim(right=self.maxx)
+        self.SetPlotLimits(self.plt.set_xlim,self.minx,self.maxx)
 
         minv=None
         maxv=None
@@ -511,11 +511,7 @@ class SimulatorDialog(tk.Toplevel):
             self.miny=minv
             self.maxy=maxv
 
-        if self.miny != None:
-            self.plt.set_ylim(bottom=self.miny)
-
-        if self.maxy != None:
-            self.plt.set_ylim(top=self.maxy)
+        self.SetPlotLimits(self.plt.set_ylim,self.miny,self.maxy)
 
         if self.ShowGridsDoer.Bool():
             self.plt.grid(True)
@@ -574,9 +570,11 @@ class SimulatorDialog(tk.Toplevel):
         maxLength=len(max([item for sublist in buttonLabelList for item in sublist],key=len))
         buttonLabelList=[[item.ljust(maxLength) for item in sublist] for sublist in buttonLabelList]
         sp=self.parent.transferMatrices.SParameters()
-        SParametersDialog(self.parent.parent,sp,
-                          self.parent.parent.fileparts.FullFilePathExtension('s'+str(sp.m_P)+'p'),
-                          'Transfer Parameters',buttonLabelList)
+        dialog=SParametersDialog(self.parent.parent,sp,
+                                 self.parent.parent.fileparts.FullFilePathExtension('s'+str(sp.m_P)+'p'),
+                                 'Transfer Parameters',buttonLabelList)
+        if hasattr(self.parent,'resultDock'):
+            self.parent.resultDock.Track(dialog)
 
     def onMatplotlib2TikZ(self):
         if self.ViewTimeDomainDoer.Bool():

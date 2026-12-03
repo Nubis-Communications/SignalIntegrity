@@ -1,8 +1,7 @@
 """
 conftest.py
 
-Makes the suite safe to run in parallel with pytest-xdist (pytest -n auto --dist loadscope).
-Has no effect on serial runs.
+Isolates test preferences and keeps successful subtest output concise.
 """
 
 # Copyright (c) 2021 Nubis Communications, Inc.
@@ -24,9 +23,10 @@ Has no effect on serial runs.
 import os
 import shutil
 import tempfile
+import pytest
 
 _workerId = os.environ.get('PYTEST_XDIST_WORKER')
-_workerDir = None
+_originalPreferences = os.environ.get('SIGNALINTEGRITY_PREFERENCES')
 
 if _workerId is not None:
     # Each xdist worker is a full process, so keep numpy/BLAS and SignalIntegrity's own process
@@ -35,16 +35,16 @@ if _workerId is not None:
                   'NUMEXPR_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'SIGNALINTEGRITY_NUM_WORKERS'):
         os.environ.setdefault(_name, '1')
 
-    # Many tests change preferences and call Preferences.SaveToFile(), which rewrites the shared
-    # per-user preferences file that every other worker reads. Give each worker a private copy.
-    from SignalIntegrity.App.Preferences import Preferences
-    _sharedPreferences = Preferences.ResolveFileName()
-    _workerDir = tempfile.mkdtemp(prefix='si_pytest_' + _workerId + '_')
-    _workerPreferences = os.path.join(_workerDir, 'preferences.xml')
-    if os.path.isfile(_sharedPreferences):
-        shutil.copy2(_sharedPreferences, _workerPreferences)
-    os.environ[Preferences.envVar] = _workerPreferences
+# Isolate before test collection: serial tests also save changed preferences to disk.
+from SignalIntegrity.App.Preferences import Preferences
+_sharedPreferences = Preferences.ResolveFileName()
+_workerDir = tempfile.mkdtemp(prefix='si_pytest_' + (_workerId or 'serial') + '_')
+_workerPreferences = os.path.join(_workerDir, 'preferences.xml')
+if os.path.isfile(_sharedPreferences):
+    shutil.copy2(_sharedPreferences, _workerPreferences)
+os.environ[Preferences.envVar] = _workerPreferences
 
+if _workerId is not None:
     _preferences = Preferences(_workerPreferences)
     _preferences['Calculation.AllowParallelization'] = True
     _preferences['Calculation.AllowMaximumImpulseResponseLength'] = True
@@ -53,6 +53,12 @@ if _workerId is not None:
 
 def pytest_configure(config):
     config.addinivalue_line('markers', 'gui: Tk GUI test from the TestGui package')
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_report_teststatus(report,config):
+    if (report.when == 'call' and report.passed and
+            report.__class__.__name__ == 'SubtestReport' and config.option.verbose <= 0):
+        return 'subtests passed','',''
 
 def pytest_collection_modifyitems(config, items):
     # TestAll.py re-exports the TestGui classes, so mark them by their defining module. Tk is not
@@ -65,5 +71,8 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker('gui')
 
 def pytest_unconfigure(config):
-    if _workerDir is not None:
-        shutil.rmtree(_workerDir, ignore_errors=True)
+    if _originalPreferences is None:
+        os.environ.pop(Preferences.envVar,None)
+    else:
+        os.environ[Preferences.envVar]=_originalPreferences
+    shutil.rmtree(_workerDir, ignore_errors=True)

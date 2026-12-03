@@ -394,7 +394,7 @@ class DrawingStateMachine(object):
             self.parent.parent.FreshenArchiveDoer.Activate(inAnArchive)
             self.parent.parent.UnExtractArchiveDoer.Activate(inAnArchive)
             self.parent.parent.MakeWritableDoer.Activate(False)
-            self.parent.parent.MakeReadOnlyDoer.Activate(not self.parent.parent.ProjectChanged())
+            self.parent.parent.MakeReadOnlyDoer.Activate(True)
             #self.parent.parent.UndoDoer.Activate(False)
             #self.parent.parent.RedoDoer.Activate(False)
             self.parent.parent.DeleteSelectedDoer.Activate(False)

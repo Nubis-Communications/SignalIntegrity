@@ -35,8 +35,9 @@ class DrawingStateMachineReadOnly(DrawingStateMachine):
         app.NewProjectDoer.Activate(True)
         app.OpenProjectDoer.Activate(True)
         app.CloseProjectDoer.Activate(True)
-        app.SaveProjectDoer.Activate(False)
-        app.SaveAsProjectDoer.Activate(False)
+        canSave=not app.saveBlockedByArgs
+        app.SaveProjectDoer.Activate(canSave)
+        app.SaveAsProjectDoer.Activate(canSave)
         app.ClearProjectDoer.Activate(False)
         app.ExportNetListDoer.Activate(True)
         app.ExportTpXDoer.Activate(True)

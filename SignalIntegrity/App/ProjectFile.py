@@ -658,6 +658,7 @@ class ProjectFile(ProjectFileBase):
         self.Add(XMLPropertyDefaultString('FirstPageName','Main',writeDefault=False))
         self.Add(XMLProperty('Pages',[],'array',arrayType=SchematicPageConfiguration()))
         self.Add(XMLPropertyDefaultBool('GeometryIncludesTabs',False,writeDefault=False))
+        self.Add(XMLPropertyDefaultString('SavedResults','',writeDefault=False))
         self.activePage=0
         self.SubDir(CalculationProperties())
         self.SubDir(PostProcessingConfiguration())
@@ -717,6 +718,7 @@ class ProjectFile(ProjectFileBase):
         self['Pages']=[]
         self['FirstPageName']='Main'
         self['GeometryIncludesTabs']=False
+        self['SavedResults']=''
         self.dict['Drawing']['Schematic.Devices']=[]
         self.dict['Drawing']['Schematic.Wires']=[]
         self['Variables.Items']=[]

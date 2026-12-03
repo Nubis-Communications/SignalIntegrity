@@ -25,10 +25,15 @@ from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHea
 from SignalIntegrity.App.SimulatorDialog import SimulatorDialog
 from SignalIntegrity.App.Files import FileParts
 from SignalIntegrity.Lib.Exception import SignalIntegrityException,SignalIntegrityExceptionNetworkAnalyzer
+from SignalIntegrity.App.Result import Result
 
 import os
+from numpy import asarray, linalg
 
 import SignalIntegrity.App.Project
+
+def ScatteringFromWaves(incident,reflected):
+    return (asarray(reflected) @ linalg.inv(asarray(incident))).tolist()
 
 class NetworkAnalyzerSimulator(object):
     def __init__(self,parent):
@@ -256,15 +261,12 @@ class NetworkAnalyzerSimulator(object):
                     self.outputWaveformLabels.append('B'+str(portConnections[r]+1)+str(portConnections[vli]+1))
 
         if not SParameters:
-            self.SimulatorDialog().title('Sim: '+self.parent.fileparts.FileNameTitle())
-            self.SimulatorDialog().ExamineTransferMatricesDoer.Activate(True)
-            self.SimulatorDialog().SimulateDoer.Activate(True)
-            self.SimulatorDialog().ViewTimeDomainDoer.Set(snp.simulationType != 'CW')
-            self.SimulatorDialog().ViewTimeDomainDoer.Activate(snp.simulationType != 'CW')
-            self.SimulatorDialog().ViewSpectralContentDoer.Set(snp.simulationType == 'CW')
-            self.SimulatorDialog().ViewSpectralDensityDoer.Set(False)
-            self.UpdateWaveforms(outputWaveformList, self.outputWaveformLabels)
             self.parent.statusbar.set('Calculation Complete')
+            return Result('network analyzer',{'source names':self.sourceNames,
+                'output waveform labels':self.outputWaveformLabels,
+                'transfer matrices':self.transferMatrices,'output waveforms':outputWaveformList,
+                'simulation type':snp.simulationType,
+                'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
         else:
             frequencyContentList=[wf.FrequencyContent(fd) for wf in outputWaveformList]
 
@@ -275,13 +277,11 @@ class NetworkAnalyzerSimulator(object):
                 for c in range(len(portConnections))]
                     for r in range(len(portConnections))]
 
-            from numpy import matrix
-
             data=[None for _ in range(len(frequencyList))]
             for n in range(len(frequencyList)):
                 B=[[Bfc[r][c][n] for c in range(snp.simulationNumPorts)] for r in range(snp.simulationNumPorts)]
                 A=[[Afc[r][c][n] for c in range(snp.simulationNumPorts)] for r in range(snp.simulationNumPorts)]
-                data[n]=(matrix(B)*matrix(A).getI()).tolist()
+                data[n]=ScatteringFromWaves(A,B)
             sp=si.sp.SParameters(frequencyList,data)
             self.parent.statusbar.set('Calculation Complete')
             return sp

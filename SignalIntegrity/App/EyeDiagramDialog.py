@@ -126,6 +126,8 @@ class EyeDiagramDialog(tk.Toplevel):
         self.knowDelta=False
         self.deltaWidth=0
         self.deltaHeight=0
+        self.adjustAfterId=None
+        self.destroying=False
         self.bind('<Configure>',self.onResize)
         self.bind('<FocusIn>',self.onFocus)
 
@@ -138,6 +140,8 @@ class EyeDiagramDialog(tk.Toplevel):
                         self.lift()
 
     def onResize(self,event):
+        if self.destroying:
+            return
         if not self.knowDelta:
             self.adjusting=False
             self.adjustCount=0
@@ -150,12 +154,13 @@ class EyeDiagramDialog(tk.Toplevel):
             else:
                 self.adjusting=True
                 self.adjustCount=0
-                self.after(100,self.AdjustImage)
+                self.adjustAfterId=self.after(100,self.AdjustImage)
 
     def AdjustImage(self):
+        self.adjustAfterId=None
         if self.adjustCount != 0:
             self.adjustCount=0
-            self.after(100,self.AdjustImage)
+            self.adjustAfterId=self.after(100,self.AdjustImage)
         else:
             if hasattr(self, 'eyeImage'):
                 newImageWidth=self.eyeCanvas.winfo_width()-self.deltaWidth
@@ -176,6 +181,10 @@ class EyeDiagramDialog(tk.Toplevel):
         self.destroy()
 
     def destroy(self):
+        self.destroying=True
+        if self.adjustAfterId is not None:
+            self.after_cancel(self.adjustAfterId)
+            self.adjustAfterId=None
         tk.Toplevel.withdraw(self)
         tk.Toplevel.destroy(self)
 
@@ -250,10 +259,16 @@ class EyeDiagramDialog(tk.Toplevel):
         else:
             if not self.simulatorDialog.winfo_exists():
                 self.simulatorDialog=SimulatorDialog(self.parent)
+        if hasattr(self.parent,'resultDock'):
+            self.parent.resultDock.Track(self.simulatorDialog)
         return self.simulatorDialog
 
     def CalculateEyeDiagram(self):
         self.eyeDiagram.CalculateEyeDiagram(self.parent.parent.fileparts.FileNameTitle(),self.callback)
+
+        self.RenderEyeDiagram()
+
+    def RenderEyeDiagram(self):
         if hasattr(self,'eyeDiagramMeasurementsDialog'):
             if self.eyeDiagramMeasurementsDialog != None:
                 if self.eyeDiagramMeasurementsDialog.winfo_exists():

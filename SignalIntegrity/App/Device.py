@@ -434,7 +434,8 @@ class DeviceFromProject(object):
         partPictureList=self.result.partPicture.partPictureClassList
         if isinstance(self.result,DeviceWaveformProcessorVariable):
             partPictureProject=deviceProject['PartPicture']
-            partPictureIndex=partPictureProject['Index'] if partPictureProject['Index'] is not None else 0
+            # Legacy processor pictures had multiple indices; the replacement has one picture.
+            partPictureIndex=0
             self.result.partPicture=PartPictureVariableWaveformProcessor(
                 self.result['inputports'].GetValue(),self.result['outputports'].GetValue(),
                 partPictureIndex,partPictureProject['Origin'],str(partPictureProject['Orientation']),

@@ -26,6 +26,7 @@ from SignalIntegrity.App.EyeDiagramDialog import EyeDiagramDialog
 
 from SignalIntegrity.App.SimulatorDialog import SimulatorDialog
 from SignalIntegrity.App.StatisticalNoiseDialog import StatisticalNoiseDialog
+from SignalIntegrity.App.Result import Result
 
 import SignalIntegrity.App.Project
 
@@ -106,13 +107,26 @@ class Simulator(object):
 
     def UpdateEyeDiagrams(self,eyeDiagramDict):
         import SignalIntegrity.Lib as si
+        from SignalIntegrity.App.EyeDiagram import EyeDiagram
+        from SignalIntegrity.Lib.CallBacker import CallBacker
+        diagrams=[]
         for eye in eyeDiagramDict:
-            progressDialog=ProgressDialog(self.parent,"Eye Diagram Processing",self.EyeDiagramDialog(eye['Name']).SetEyeArgs(eye),self.EyeDiagramDialog(eye['Name']).UpdateWaveforms)
+            diagram=EyeDiagram(None,eye['Name'],headless=True)
+            diagram.prbswf=eye['Waveform']
+            diagram.baudrate=eye['BaudRate']
+            diagram.config=eye['Config']
+            if 'ExternalNoise' in eye:
+                diagram.config.SetExternalNoise(eye['ExternalNoise'])
+            callback=CallBacker()
+            progressDialog=ProgressDialog(self.parent,"Eye Diagram Processing",callback,
+                lambda: diagram.CalculateEyeDiagram(self.parent.fileparts.FileNameTitle(),callback.callback))
             try:
                 progressDialog.GetResult()
             except si.SignalIntegrityException as e:
                 messagebox.showerror('Eye Diagram',e.parameter+': '+e.message)
-                return
+                return None
+            diagrams.append(diagram)
+        return diagrams
     def _ProcessWaveforms(self,callback=None):
         return self.transferMatriceProcessor.ProcessWaveforms(self.inputWaveformList,
                                                               time_before_0=SignalIntegrity.App.Project['CalculationProperties'].TimeBeforeZero())
@@ -214,15 +228,10 @@ class Simulator(object):
                     self.transferMatrices)
                 self.outputWaveformLabels,self.sourceNames,self.transferMatrices = self.transferMatrices.Remove(
                     self.outputWaveformLabels,self.sourceNames,[],self.noiseSourceNames)
-                buttonLabelList=[[out+' due to '+inp for inp in self.sourceNames] for out in self.outputWaveformLabels]
-                maxLength=len(max([item for sublist in buttonLabelList for item in sublist],key=len))
-                buttonLabelList=[[item.ljust(maxLength) for item in sublist] for sublist in buttonLabelList]
-                sp=self.transferMatrices.SParameters()
-                SParametersDialog(self.parent,sp,
-                                  self.parent.fileparts.FullFilePathExtension('s'+str(sp.m_P)+'p'),
-                                  'Transfer Parameters',buttonLabelList,time_before_0=SignalIntegrity.App.Project['CalculationProperties'].TimeBeforeZero())
                 self.parent.statusbar.set('Calculation Complete')
-                return
+                return Result('simulation',{'source names':self.sourceNames,
+                    'output waveform labels':self.outputWaveformLabels,'transfer matrices':self.transferMatrices,
+                    'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
         #Outer iterations loop for iterative nonlinear solutions - repeats the processing of waveforms on each
         #iteration and updates the values of the dependent waveforms.
         stopOnConvergence = SignalIntegrity.App.Preferences['Calculation.Processing.StopOnConvergence']
@@ -386,13 +395,6 @@ class Simulator(object):
         processorSourceWaveforms=[self.inputWaveformList[netList.SourceNames().index(name)]
                                   for name in processorSourceNamesToShow]
 
-        self.SimulatorDialog().title('Sim: '+self.parent.fileparts.FileNameTitle())
-        self.SimulatorDialog().ExamineTransferMatricesDoer.Activate(True)
-        self.SimulatorDialog().SimulateDoer.Activate(True)
-        self.UpdateWaveforms(outputWaveformList+processorSourceWaveforms,
-                     outputWaveformLabels+processorSourceNamesToShow)
-        self.parent.root.update()
-
         try:
             from SignalIntegrity.App.StatisticalNoiseAnalysis import StatisticalNoiseAnalysis
             sna = StatisticalNoiseAnalysis(self.parent.Drawing.schematic,
@@ -428,18 +430,26 @@ class Simulator(object):
                                      'ExternalNoise':sna.Noise(outputWaveformLabel)}
                             eyeDiagramDict.append(eyeDict)
                         break
-        self.UpdateEyeDiagrams(eyeDiagramDict)
-
-        if not (sna == None or sna == {}):
-            self.NoiseDialog().title('Noise: '+self.parent.fileparts.FileNameTitle())
-            self.NoiseDialog().ExamineTransferMatricesDoer.Activate(True)
-            self.NoiseDialog().SimulateDoer.Activate(True)
-            self.UpdateNoise(sna)
+        eyeDiagrams=self.UpdateEyeDiagrams(eyeDiagramDict)
+        if eyeDiagrams is None:
+            return
         if any(variable['ReadOnly'] for waveform in self.parent.Drawing.schematic.dependentWaveforms
                for variable in waveform.VariablesList):
             self.parent.Drawing.DrawSchematic(evaluateEquations=False)
         self.parent.root.update()
         self.parent.statusbar.set('Calculation Complete')
+        return Result('simulation',{'source names':self.sourceNames,
+            'output waveform labels':outputWaveformLabels,
+            'transfer output labels':transferOutputNames,
+            'transfer matrices':self.transferMatrices,
+            'output waveforms':outputWaveformList,
+            'other waveform labels':otherWaveformLabels+processorSourceNamesToShow,
+            'other waveforms':otherWaveforms+processorSourceWaveforms,
+            'display additional waveform labels':processorSourceNamesToShow,
+            'display additional waveforms':processorSourceWaveforms,
+            'eye diagram labels':[eye['Name'] for eye in eyeDiagramDict],
+            'eye diagrams':eyeDiagrams,'noise':sna,
+            'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
 
     def VirtualProbe(self,TransferMatricesOnly=False):
         self.parent.statusbar.set('Calculating Virtual Probe')
@@ -468,15 +478,10 @@ class Simulator(object):
         self.sourceNames=netList.MeasureNames()
 
         if TransferMatricesOnly:
-            buttonLabelList=[[out+' due to '+inp for inp in self.sourceNames] for out in self.outputWaveformLabels]
-            maxLength=len(max([item for sublist in buttonLabelList for item in sublist],key=len))
-            buttonLabelList=[[item.ljust(maxLength) for item in sublist] for sublist in buttonLabelList]
-            sp=self.transferMatrices.SParameters()
-            SParametersDialog(self.parent,sp,
-                              self.parent.fileparts.FullFilePathExtension('s'+str(sp.m_P)+'p'),
-                              'Transfer Parameters',buttonLabelList,time_before_0=SignalIntegrity.App.Project['CalculationProperties'].TimeBeforeZero())
             self.parent.statusbar.set('Calculation Complete')
-            return
+            return Result('virtual probe',{'source names':self.sourceNames,
+                'output waveform labels':self.outputWaveformLabels,'transfer matrices':self.transferMatrices,
+                'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
 
         if not SignalIntegrity.App.Project['CalculationProperties'].IsEvenlySpaced():
             fd=SignalIntegrity.App.Project['CalculationProperties'].FrequencyList(force_evenly_spaced = True)
@@ -549,12 +554,7 @@ class Simulator(object):
         outputWaveformList = [wf.Adapt(
             si.td.wf.TimeDescriptor(wf.td.H,int(wf.td.K*userSampleRate/wf.td.Fs),userSampleRate))
                 for wf in outputWaveformList]
-        self.SimulatorDialog().title('Virtual Probe: '+self.parent.fileparts.FileNameTitle())
-        self.SimulatorDialog().ExamineTransferMatricesDoer.Activate(True)
-        self.SimulatorDialog().SimulateDoer.Activate(True)
         outputWaveformLabels=self.outputWaveformLabels+otherWaveformLabels
-        self.UpdateWaveforms(outputWaveformList, outputWaveformLabels)
-        self.SimulatorDialog().update_idletasks()
         # gather up the eye probes and create a dialog for each one
         eyeDiagramDict=[]
         for outputWaveformIndex in range(len(outputWaveformList)):
@@ -570,6 +570,14 @@ class Simulator(object):
                                      'Config':device.configuration}
                             eyeDiagramDict.append(eyeDict)
                         break
-        self.UpdateEyeDiagrams(eyeDiagramDict)
+        eyeDiagrams=self.UpdateEyeDiagrams(eyeDiagramDict)
+        if eyeDiagrams is None:
+            return
         self.parent.statusbar.set('Calculation Complete')
+        return Result('virtual probe',{'source names':self.sourceNames,
+            'output waveform labels':outputWaveformLabels,
+            'transfer output labels':self.outputWaveformLabels,
+            'transfer matrices':self.transferMatrices,'output waveforms':outputWaveformList,
+            'eye diagram labels':[eye['Name'] for eye in eyeDiagramDict],
+            'eye diagrams':eyeDiagrams,'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
 

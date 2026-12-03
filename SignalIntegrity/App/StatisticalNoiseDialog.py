@@ -529,9 +529,12 @@ class StatisticalNoiseDialog(tk.Toplevel):
         buttonLabelList=[[item.ljust(maxLength) for item in sublist] for sublist in buttonLabelList]
         sp=self.statistical_noise_analysis['transfer_matrices'].SParameters()
         from SignalIntegrity.App.SParameterViewerWindow import SParametersDialog
-        SParametersDialog(self.parent.parent,sp,
-                          self.parent.parent.fileparts.FullFilePathExtension('s'+str(sp.m_P)+'p'),
-                          'Noise Transfer Parameters',buttonLabelList,showBottomPlots=False)
+        dialog=SParametersDialog(self.parent.parent,sp,
+                                 self.parent.parent.fileparts.FullFilePathExtension('s'+str(sp.m_P)+'p'),
+                                 'Noise Transfer Parameters',buttonLabelList,showBottomPlots=False)
+        if hasattr(self.parent,'resultDock'):
+            self.parent.resultDock.Track(dialog)
+        return dialog
 
     def StatisticalNoiseMeasurementsDialog(self):
         if not hasattr(self,'noiseMeasurementsDialog'):

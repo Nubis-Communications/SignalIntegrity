@@ -20,6 +20,7 @@ SignalIntegrityAppHeadless.py
 import sys
 import os
 import math
+from functools import wraps
 
 from SignalIntegrity.App.Files import FileParts
 from SignalIntegrity.App.Schematic import Schematic
@@ -32,6 +33,19 @@ from SignalIntegrity.App.Archive import Archive,SignalIntegrityExceptionArchive
 from SignalIntegrity.Lib.Exception import SignalIntegrityException
 import SignalIntegrity.App.Project
 from SignalIntegrity.App.Result import Result
+
+def _RetainCalculationResults(calculate):
+    @wraps(calculate)
+    def run(self,*args,**kwargs):
+        self.calculationResults=None
+        self.savedResultsStale=True
+        result=None
+        try:
+            result=calculate(self,*args,**kwargs)
+            return result
+        finally:
+            self.calculationResults=result if result else None
+    return run
 
 class ProjectStack(object):
     def __init__(self):
@@ -143,6 +157,9 @@ class DrawingHeadless(object):
     def InitFromProject(self):
         self.schematic = Schematic()
         self.schematic.InitFromProject()
+        for capability in ('canCalculate','canGenerateTransferMatrices'):
+            if hasattr(self,capability):
+                delattr(self,capability)
 
 class SignalIntegrityAppHeadless(object):
     projectStack = ProjectStack()
@@ -155,6 +172,10 @@ class SignalIntegrityAppHeadless(object):
         SignalIntegrity.App.InstallDir=os.path.dirname(os.path.abspath(__file__))
         self.Drawing=DrawingHeadless(self)
         self.readOnly=False
+        self.openArgs={}
+        self.openWritable=False
+        self.savedResultsStale=False
+        self.calculationResults=None
 
     def ReadOnly(self):
         return self.readOnly
@@ -163,6 +184,9 @@ class SignalIntegrityAppHeadless(object):
         pass
 
     def SetVariables(self,args,reportMissing=False):
+        if args:
+            self.savedResultsStale=True
+            self.calculationResults=None
         variableNames = SignalIntegrity.App.Project['Variables'].Names()
         calculationProperties = SignalIntegrity.App.Project['CalculationProperties']
         calculationPropertyNames = calculationProperties.dict.keys()
@@ -176,6 +200,8 @@ class SignalIntegrityAppHeadless(object):
         calculationProperties.CalculateOthersFromBaseInformation()
 
     def OpenProjectFile(self,filename,args={},writable=False):
+        self.calculationResults=None
+        self.savedResultsStale=True
         if filename is None:
             filename=''
         if isinstance(filename,tuple):
@@ -184,11 +210,14 @@ class SignalIntegrityAppHeadless(object):
         if filename=='':
             return False
         self.readOnly=not writable
+        self.openWritable=writable
         try:
             self.fileparts=FileParts(filename)
             os.chdir(self.fileparts.AbsoluteFilePath())
             self.fileparts=FileParts(filename)
             SignalIntegrity.App.Project=ProjectFile().Read(self.fileparts.FullFilePathExtension('.si'))
+            self.openArgs=dict(args)
+            self.savedResultsStale=False
             self.SetVariables(args, True)
             self.Drawing.InitFromProject()
         except:
@@ -214,19 +243,57 @@ class SignalIntegrityAppHeadless(object):
         except:
             return None
 
-    def SaveProjectToFile(self,filename):
-        if self.readOnly:
-            return
+    def GetSavedResults(self):
+        """Return saved results in their original headless Result format, or None.
+
+        Results from the file do not apply after variables or calculation properties
+        have been supplied through SetVariables or the open arguments.
+        """
+        text=SignalIntegrity.App.Project['SavedResults']
+        if not text or self.savedResultsStale:
+            return None
+        from SignalIntegrity.App.ResultPersistence import DecodeResults
+        return DecodeResults(text)
+
+    def SaveProjectToFile(self,filename,saveResults=False,results=None):
+        """Save the project, optionally including retained calculation results.
+
+        saveResults=True includes the latest successful calculation, or valid results
+        loaded from the project. It raises ValueError when no results are available.
+        False excludes results without clearing the retained calculation in memory.
+        The default is False, so an ordinary save excludes all results.
+        The legacy results= argument accepts an explicit Result or nonempty list;
+        it cannot be combined with saveResults=True. Headless read-only projects can save.
+        """
+        if not isinstance(saveResults,bool):
+            raise TypeError('saveResults must be True or False')
+        if results is not None and saveResults:
+            raise ValueError('Specify saveResults or results, not both')
+        if saveResults is True:
+            results=self.calculationResults
+            if results is None:
+                results=self.GetSavedResults()
+            if results is None:
+                raise ValueError('No calculation results are available to save')
+        if results is not None:
+            from SignalIntegrity.App.ResultPersistence import EncodeResults
+            text=EncodeResults(results)
+        else:
+            text=''
+        SignalIntegrity.App.Project['SavedResults']=text
         self.fileparts=FileParts(filename)
         os.chdir(self.fileparts.AbsoluteFilePath())
         self.fileparts=FileParts(filename)
         SignalIntegrity.App.Project.Write(self,filename)
+        self.openArgs={}
+        self.savedResultsStale=False
 
-    def SaveProject(self):
+    def SaveProject(self,saveResults=False,results=None):
+        """Save to the current file; see SaveProjectToFile for result options."""
         if self.fileparts.filename=='':
             return
         filename=os.path.join(self.fileparts.AbsoluteFilePath(),self.fileparts.FileNameWithExtension(ext='.si'))
-        self.SaveProjectToFile(filename)
+        self.SaveProjectToFile(filename,results=results,saveResults=saveResults)
 
     def NetListText(self):
         return self.Drawing.schematic.NetList().Text()
@@ -254,6 +321,7 @@ class SignalIntegrityAppHeadless(object):
         return bool(SignalIntegrity.App.Preferences['Calculation.AllowParallelization']) \
             and bool(SignalIntegrity.App.Project['CalculationProperties.AllowParallelization'])
 
+    @_RetainCalculationResults
     def CalculateSParameters(self,callback=None,calculate_impedance_profiles=False):
         """calculates the s-parameters of the project
         @param callback (optional) function called with progress
@@ -308,6 +376,7 @@ class SignalIntegrityAppHeadless(object):
                 for p in range(sp.m_P)]
         return Result('s-parameters',result)
 
+    @_RetainCalculationResults
     def Simulate(self,callback=None,TransferMatricesOnly=False,EyeDiagrams=False):
         from SignalIntegrity.App.ConfigurationProperty import ConfigurationError
         if not hasattr(self.Drawing,'canCalculate'):
@@ -620,6 +689,7 @@ class SignalIntegrityAppHeadless(object):
                                     'variables':SignalIntegrity.App.Project['Variables'].Dictionary(),
                                     'noise':sna})
 
+    @_RetainCalculationResults
     def VirtualProbe(self,callback=None,TransferMatricesOnly=False,EyeDiagrams=False):
         if not hasattr(self.Drawing,'canCalculate'):
             self.Drawing.DrawSchematic()
@@ -757,6 +827,7 @@ class SignalIntegrityAppHeadless(object):
                                     'eye diagrams':eyeDiagrams,
                                     'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
 
+    @_RetainCalculationResults
     def TransferParameters(self,callback=None,):
         if not hasattr(self.Drawing,'canGenerateTransferMatrices'):
             self.Drawing.DrawSchematic()
@@ -770,6 +841,7 @@ class SignalIntegrityAppHeadless(object):
         else:
             return Result('simulation',None)
 
+    @_RetainCalculationResults
     def Deembed(self,callback=None):
         if not hasattr(self.Drawing,'canCalculate'):
             self.Drawing.DrawSchematic()
@@ -811,6 +883,7 @@ class SignalIntegrityAppHeadless(object):
                                   'file names':fileNames,
                                   'variables':SignalIntegrity.App.Project['Variables'].Dictionary()})
 
+    @_RetainCalculationResults
     def CalculateErrorTerms(self,callback=None):
         if not hasattr(self.Drawing,'canCalculate'):
             self.Drawing.DrawSchematic()
@@ -856,6 +929,7 @@ class SignalIntegrityAppHeadless(object):
                     return device
         return None
 
+    @_RetainCalculationResults
     def SimulateNetworkAnalyzerModel(self,callback=None,SParameters=False):
         if not hasattr(self.Drawing,'canCalculate'):
             self.Drawing.DrawSchematic()

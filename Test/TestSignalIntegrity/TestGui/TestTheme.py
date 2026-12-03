@@ -585,6 +585,24 @@ class TestTheme(unittest.TestCase):
             self.assertEqual(int(picker.treeStyle.lookup('DevicePicker.Treeview','rowheight')),
                              picker.treeFont.metrics('linespace')+4)
 
+    def test_docked_results_row_height_tracks_font_and_display_scale(self):
+        from SignalIntegrity.App.ResultsDock import ResultsDock
+        originalScaling=self.root.tk.call('tk','scaling')
+        self.root.displayScale=1.0
+        dock=ResultsDock(self.root)
+        try:
+            for scale in (1,2):
+                self.root.tk.call('tk','scaling',scale*96.0/72.0)
+                for name in ('Dark','Light','Legacy'):
+                    self.apply(name)
+                    self.root.update()
+                    self.assertEqual(
+                        int(dock.treeStyle.lookup('ResultsDock.Treeview','rowheight')),
+                        dock.treeFont.metrics('linespace')+round(4*scale))
+        finally:
+            dock.destroy()
+            self.root.tk.call('tk','scaling',originalScaling)
+
     def test_toolbar_icons_follow_custom_foreground_disabled_state_and_scaling(self):
         self.apply('Dark')
         toolbar = ToolBarElement(self.root, iconfile='document-new-3.gif')

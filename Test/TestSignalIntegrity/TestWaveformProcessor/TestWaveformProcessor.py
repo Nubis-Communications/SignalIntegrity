@@ -1045,18 +1045,22 @@ optimize = 99
                             simulator.NoiseDialog=Mock()
                             simulator.UpdateWaveforms=Mock()
                             simulator.UpdateNoise=Mock()
-                            simulator.UpdateEyeDiagrams=Mock()
+                            simulator.UpdateEyeDiagrams=Mock(return_value=[])
                             progress=lambda parent,title,owner,calculate,**kwargs:SimpleNamespace(GetResult=calculate)
                             with patch('SignalIntegrity.App.Simulator.ProgressDialog',side_effect=progress), \
                                  patch('SignalIntegrity.App.Simulator.messagebox.showerror') as error:
-                                simulator.Simulate()
+                                result=simulator.Simulate()
                             if case in ['limit','equation-error']:
                                 self.assertTrue(error.called)
                                 self.assertIn('system',error.call_args.args[1].lower())
+                                self.assertIsNone(result)
                                 simulator.UpdateWaveforms.assert_not_called()
                                 continue
                             error.assert_not_called()
-                            waveforms,labels=simulator.UpdateWaveforms.call_args.args
+                            self.assertIsNotNone(result)
+                            simulator.UpdateWaveforms.assert_not_called()
+                            waveforms=result['output waveforms']
+                            labels=result['output waveform labels']
                         else:
                             if case == 'limit':
                                 with self.assertRaises(si.SignalIntegrityExceptionSimulator) as error:
@@ -1585,7 +1589,7 @@ optimize = 99
         base_fn = 'WaveformProcessorTestTwoProbe_nonlin_source_parameterized'
         from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHeadless
         app=SignalIntegrityAppHeadless()
-        app.OpenProjectFile(base_fn + '.si',{'NLS1_scale':scale})
+        app.OpenProjectFile(base_fn + '.si',{'NLS1_scale':scale,'tf_fn':tf_fn+'.py'})
         processor=next(device for device in app.Drawing.schematic.deviceList
                        if device['ref'].GetValue() == 'NLS1')
         transformFileName=tf_fn+'.py'

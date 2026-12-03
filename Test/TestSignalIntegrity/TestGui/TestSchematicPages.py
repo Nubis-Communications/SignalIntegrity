@@ -20,6 +20,7 @@
 import copy
 import os
 import re
+import shutil
 import tempfile
 import tkinter as tk
 import unittest
@@ -44,6 +45,14 @@ class TestSchematicPages(unittest.TestCase):
         self.previousPreferences=SignalIntegrity.App.Preferences
         self.cwd=os.getcwd()
         self.directory=tempfile.TemporaryDirectory()
+        from SignalIntegrity.App.Preferences import Preferences
+        preferences=os.path.join(self.directory.name,'preferences.xml')
+        sourcePreferences=Preferences.ResolveFileName()
+        if os.path.isfile(sourcePreferences):
+            shutil.copy2(sourcePreferences,preferences)
+        environment=patch.dict(os.environ,{Preferences.envVar:preferences})
+        environment.start()
+        self.addCleanup(environment.stop)
         self.addCleanup(self.cleanup)
         self.app=SignalIntegrityApp('',runMainLoop=False)
         options=patch.object(self.app,'SelectPageImportOptions',return_value=(False,False))
@@ -118,6 +127,811 @@ class TestSchematicPages(unittest.TestCase):
         with patch('SignalIntegrity.App.SignalIntegrityApp.AskOpenFileName',return_value=self.source), \
              patch('tkinter.simpledialog.askstring',return_value='Imported'):
             self.app.onAddSchematicPageFromProject()
+
+    def selectResultAboveSchematic(self,item,delay=0):
+        from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
+        dock=self.app.resultsDock
+        action=dock.actions[item]
+        opened=[]
+        def openWithSchematicRaised():
+            window=action()
+            self.assertIsNotNone(window)
+            opened.append(window)
+            self.app.root.update_idletasks()
+            self.app.root.lift()
+            return window
+        with patch.dict(dock.actions,{item:openWithSchematicRaised}), \
+             patch.object(dock.tree,'selection',return_value=(item,)), \
+             patch.object(dock.tree,'selection_remove'), \
+             patch.object(dock,'LoadingMessage',side_effect=lambda:DelayedInformationMessage(
+                 self.app,'Loading Results','Please wait',delay=delay)):
+            dock.OnSelect(None)
+        self.app.root.update()
+        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        self.assertGreater(stack.index(str(opened[-1])),stack.index(str(self.app.root)))
+        return opened[-1]
+
+    def test_read_only_project_without_arguments_can_be_saved(self):
+        destination=str(self.targetDir/'read-only-copy.si')
+        self.app.OpenProjectFile(self.target,showError=False,readOnly=True)
+        self.assertTrue(self.app.SaveProjectDoer.active)
+        self.assertTrue(self.app.SaveAsProjectDoer.active)
+        self.assertTrue(self.app.SaveProjectToFile(destination))
+        self.assertTrue(Path(destination).is_file())
+        self.assertTrue(self.app.ReadOnly())
+        self.assertIn('(Read Only)',self.app.root.title())
+
+    def test_read_only_project_with_arguments_cannot_be_saved(self):
+        destination=str(self.targetDir/'arguments-copy.si')
+        self.app.OpenProjectFile(self.target,showError=False,args={'x':'2'},readOnly=True)
+        self.assertFalse(self.app.SaveProjectDoer.active)
+        self.assertFalse(self.app.SaveAsProjectDoer.active)
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+            self.assertFalse(self.app.SaveProjectToFile(destination))
+        error.assert_called_once()
+        self.assertFalse(Path(destination).exists())
+
+    def test_results_tree_expansion_controls(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.FrequencyDomain.TransferMatrices import TransferMatrices
+        eye=SimpleNamespace(measDict={'Probabilities':{},'Optical':{}},
+                            prbswf=object(),sampledWf=object())
+        result=Result('simulation',{'output waveforms':[0.5],'output waveform labels':['output'],
+            'transfer matrices':TransferMatrices([0.,1.],[[[0.]],[[1.]]]),
+            'eye diagram labels':['E1'],'eye diagrams':[eye]})
+        self.app.InstallResults([result])
+        dock=self.app.resultsDock
+        tree=dock.tree
+        dock.SetWidth(260)
+        self.app.root.update()
+        eyeItem=next(item for item in tree.get_children() if tree.item(item,'text') == 'Eye Diagram: E1')
+        measurements=next(item for item in tree.get_children(eyeItem)
+                          if tree.item(item,'text') == 'Eye Measurements')
+        self.assertTrue(tree.item(eyeItem,'open'))
+        self.assertTrue(tree.item(measurements,'open'))
+        self.assertEqual(dock.expandAllButton.cget('text'),'Collapse All')
+        invoked=[]
+        dock.actions={item:(lambda selected=item:invoked.append(selected)) for item in dock.actions}
+
+        def click_indicator(item):
+            tree.see(item)
+            self.app.root.update()
+            x0,y0,width,height=tree.bbox(item)
+            y=y0+height//2
+            x=next(x for x in range(x0,x0+width) if 'indicator' in tree.identify_element(x,y))
+            tree.event_generate('<ButtonPress-1>',x=x,y=y)
+            tree.event_generate('<ButtonRelease-1>',x=x,y=y)
+            self.app.root.update()
+
+        click_indicator(measurements)
+        self.assertFalse(tree.item(measurements,'open'))
+        self.assertTrue(tree.item(eyeItem,'open'))
+        self.assertEqual(invoked,[])
+        self.assertEqual(dock.expandAllButton.cget('text'),'Expand All')
+        dock.expandAllButton.invoke()
+        self.assertTrue(tree.item(measurements,'open'))
+        self.assertEqual(dock.expandAllButton.cget('text'),'Collapse All')
+        dock.expandAllButton.invoke()
+        self.assertFalse(tree.item(eyeItem,'open'))
+        self.assertFalse(tree.item(measurements,'open'))
+        self.assertEqual(invoked,[])
+        click_indicator(eyeItem)
+        self.assertTrue(tree.item(eyeItem,'open'))
+        self.assertFalse(tree.item(measurements,'open'))
+        click_indicator(measurements)
+        self.assertTrue(tree.item(measurements,'open'))
+        self.assertEqual(invoked,[])
+        leaf=tree.get_children(measurements)[0]
+        tree.see(leaf)
+        self.app.root.update()
+        x0,y0,width,height=tree.bbox(leaf)
+        y=y0+height//2
+        x=next(x for x in range(x0,x0+width) if tree.identify_element(x,y) == 'text')
+        tree.event_generate('<ButtonPress-1>',x=x,y=y)
+        tree.event_generate('<ButtonRelease-1>',x=x,y=y)
+        self.app.root.update()
+        self.assertEqual(invoked,[leaf])
+        dock.SetWidth(64)
+        self.assertEqual(dock.expandAllButton.cget('text'),'[+]')
+        dock.expandAllButton.invoke()
+        self.assertEqual(dock.expandAllButton.cget('text'),'[-]')
+        dock.expandAllButton.invoke()
+        self.assertEqual(dock.expandAllButton.cget('text'),'[+]')
+
+    def test_make_read_only_is_available_after_making_writable(self):
+        from SignalIntegrity.App.Result import Result
+        self.app.InstallResults([Result('s-parameters',{})])
+        self.assertFalse(self.app.MakeReadOnlyDoer.active)
+        self.app.onMakeWritable()
+        self.assertTrue(self.app.MakeReadOnlyDoer.active)
+        import SignalIntegrity.App
+        SignalIntegrity.App.Project['Equations'].PutTextString('x=5')
+        self.assertTrue(self.app.ProjectChanged())
+        self.app.onMakeReadOnly()
+        self.assertTrue(self.app.ReadOnly())
+        self.assertEqual(self.app.statusbar.label.cget('text'),'Schematic is now read only')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=None) as ask:
+            self.assertFalse(self.app.CheckSaveCurrentProject())
+        ask.assert_called_once()
+
+    def test_slow_result_and_project_loading_show_delayed_wait_message(self):
+        import sys
+        import time
+        from SignalIntegrity.App.InformationMessage import InformationMessage
+        from SignalIntegrity.App.Result import Result
+
+        def messageWindows(widget=None):
+            widget=self.app.root if widget is None else widget
+            found=[widget] if isinstance(widget,InformationMessage) else []
+            for child in widget.winfo_children():
+                found.extend(messageWindows(child))
+            return found
+
+        def messages():
+            return [message.title() for message in messageWindows()]
+
+        self.app.InstallResults([Result('s-parameters',{})])
+        dock=self.app.resultsDock
+        item=dock.Add('Result','sparameters',lambda:None)
+        seen=[]
+        dock.actions[item]=lambda:seen.append(messages())
+        dock.tree.selection_set(item)
+        dock.OnSelect(None)
+        self.assertEqual(seen,[[]])
+
+        def slow():
+            time.sleep(0.6)
+            seen.append(messages())
+            message=messageWindows()[0]
+            message.update_idletasks()
+            width,height=message.winfo_reqwidth(),message.winfo_reqheight()
+            seen.append(tuple(int(value) for value in message.geometry().split('+')[1:3])==(400-width//2,300-height//2))
+        dock.actions[item]=slow
+        dock.tree.selection_set(item)
+        with patch.object(InformationMessage,'winfo_pointerxy',return_value=(400,300)):
+            dock.OnSelect(None)
+        self.assertEqual(seen[-2],['Loading Results'])
+        self.assertTrue(seen[-1])
+        self.assertEqual(messages(),[])
+        self.assertIsNone(sys.getprofile())
+
+        self.app.onMakeWritable()
+        initFromProject=self.app.Drawing.InitFromProject
+        def slowInit(*args,**kwargs):
+            time.sleep(0.6)
+            seen.append(messages())
+            return initFromProject(*args,**kwargs)
+        with patch.object(self.app.Drawing,'InitFromProject',side_effect=slowInit):
+            self.app.OpenProjectFile(self.target,showError=False,readOnly=False)
+        self.assertEqual(seen[-1],['Opening Project'])
+        self.assertEqual(messages(),[])
+        self.assertIsNone(sys.getprofile())
+        self.assertEqual(self.app.fileparts.filename,'target')
+
+    def test_recalled_waveform_appears_above_schematic(self):
+        from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
+        from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+
+        self.app.InstallResults([Result('simulation', {
+            'output waveforms': [0.5], 'output waveform labels': ['output']})])
+        dock=self.app.resultsDock
+        item=dock.tree.get_children()[0]
+        openWaveform=dock.actions[item]
+
+        def openWithSchematicRaised():
+            result=openWaveform()
+            self.app.root.update_idletasks()
+            self.app.root.lift()
+            return result
+
+        dock.actions[item]=openWithSchematicRaised
+        for delay in (60,0):
+            with self.subTest(delay=delay), \
+                 patch.object(dock.tree,'selection',return_value=(item,)), \
+                 patch.object(dock.tree,'selection_remove'), \
+                 patch.object(dock,'LoadingMessage',
+                              side_effect=lambda:DelayedInformationMessage(
+                                  self.app,'Loading Results','Please wait',delay=delay)):
+                dock.OnSelect(None)
+                self.app.root.update()
+                window=dock.windows[-1]
+                stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+                self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
+                for value in (0.5,0.0,-0.5):
+                    window.ZoomsInitialized=False
+                    window.UpdateWaveforms([value],['output'])
+                    lower,upper=window.plt.get_ylim()
+                    self.assertLess(lower,value)
+                    self.assertGreater(upper,value)
+                window.ZoomsInitialized=False
+                window.UpdateWaveforms([Waveform(TimeDescriptor(0.,1,1.e9),[0.5])],['output'])
+                left,right=window.plt.get_xlim()
+                self.assertLess(left,0.)
+                self.assertGreater(right,0.)
+                window.destroy()
+
+    def test_waveform_result_tree_opens_all_or_one_waveform(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.FrequencyDomain.TransferMatrices import TransferMatrices
+
+        for kind in ('simulation','virtual probe','network analyzer'):
+            with self.subTest(kind=kind):
+                result=Result(kind,{'output waveforms':[0.5,1.5],
+                    'output waveform labels':['output','output'],
+                    'display additional waveforms':[2.5],
+                    'display additional waveform labels':['source'],
+                    'source names':['input'],
+                    'transfer matrices':TransferMatrices([0.,1.],[[[0.]],[[1.]]])})
+                self.app.InstallResults([result])
+                dock=self.app.resultsDock
+                tree=dock.tree
+                items=tree.get_children()
+                self.assertEqual([tree.item(item,'text') for item in items][1:],['Transfer Parameters'])
+                waveform=items[0]
+                children=tree.get_children(waveform)
+                self.assertEqual([tree.item(item,'text') for item in children],
+                                 ['output','output','source'])
+                self.assertTrue(tree.item(waveform,'open'))
+                allWindow=self.selectResultAboveSchematic(waveform)
+                self.assertEqual(allWindow.totalwaveformList,[0.5,1.5,2.5])
+                self.assertEqual(allWindow.totalwaveformNamesList,['output','output','source'])
+                for item,value,name in zip(children,[0.5,1.5,2.5],['output','output','source']):
+                    window=self.selectResultAboveSchematic(item)
+                    self.assertEqual(window.totalwaveformList,[value])
+                    self.assertEqual(window.totalwaveformNamesList,[name])
+                self.selectResultAboveSchematic(items[1])
+                self.assertTrue(dock.windows[-1].title().startswith('Transfer Parameters'))
+                dock.Clear()
+
+    def test_single_docked_waveform_preserves_combined_plot_color(self):
+        import matplotlib
+        from cycler import cycler
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
+        from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+
+        td=TimeDescriptor(0.,64,1.e9)
+        waveforms=[Waveform(td,[float(i+1)]+[0.]*63) for i in range(3)]
+        result=Result('simulation',{'output waveforms':waveforms[:2],
+            'output waveform labels':['same','same'],
+            'display additional waveforms':waveforms[2:],
+            'display additional waveform labels':['extra']})
+        with matplotlib.rc_context({'axes.prop_cycle':cycler(color=['#123456','#abcdef'])}):
+            self.app.InstallResults([result])
+            dock=self.app.resultsDock
+            parent=dock.tree.get_children()[0]
+            children=dock.tree.get_children(parent)
+            combined=self.selectResultAboveSchematic(parent)
+            singles=[self.selectResultAboveSchematic(item) for item in children]
+            for view in ('time','content','density'):
+                for window in [combined]+singles:
+                    window.ViewTimeDomainDoer.Set(view == 'time')
+                    window.ViewSpectralContentDoer.Set(view == 'content')
+                    window.ViewSpectralDensityDoer.Set(view == 'density')
+                    window.ZoomsInitialized=False
+                    window.onSelection()
+                colors=[line.get_color() for line in combined.plt.lines]
+                self.assertEqual(colors,['#123456','#abcdef','#123456'])
+                self.assertEqual([window.plt.lines[0].get_color() for window in singles],colors)
+            combined.SelectionDoerList[0].Set(False)
+            combined.onSelection()
+            self.assertEqual([line.get_color() for line in combined.plt.lines],colors[1:])
+            singles[1].UpdateWaveforms([waveforms[1]],['same'])
+            self.assertEqual(singles[1].plt.lines[0].get_color(),colors[0])
+
+    def test_selecting_results_keeps_other_results_above_schematic(self):
+        from SignalIntegrity.App.Result import Result
+        self.app.InstallResults([Result('simulation',{})])
+        dock=self.app.resultsDock
+        firstItem=dock.Add('First','waveform',lambda:dock.Track(tk.Toplevel(self.app)))
+        secondItem=dock.Add('Second','waveform',lambda:dock.Track(tk.Toplevel(self.app)))
+        hidden=dock.Track(tk.Toplevel(self.app))
+        hidden.withdraw()
+        for delay in (60,0):
+            with self.subTest(delay=delay):
+                first=self.selectResultAboveSchematic(firstItem,delay)
+                child=tk.Toplevel(first)
+                self.app.root.update()
+                second=self.selectResultAboveSchematic(secondItem,delay)
+                stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+                for window in (first,child,second):
+                    self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
+                self.assertEqual(stack[-1],str(second))
+                self.assertEqual(hidden.state(),'withdrawn')
+                self.app.root.lift()
+                self.app.root.update()
+                stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+                for window in (first,child,second):
+                    self.assertLess(stack.index(str(window)),stack.index(str(self.app.root)))
+                first.destroy()
+                second.destroy()
+
+    def test_result_window_callbacks_cancel_when_cleared_or_destroyed(self):
+        dock=self.app.resultsDock
+        self.app.root.geometry('+100+100')
+        self.app.root.update()
+        for destroy in (False,True):
+            window=dock.Track(tk.Toplevel(self.app.root))
+            window.geometry('+10+10')
+            self.app.root.update()
+            dock.Cascade([window])
+            dock.liftAfterId=dock.after_idle(dock.LiftResults,window)
+            callbacks=(dock.cascadeAfterId,dock.liftAfterId)
+            for callback in callbacks:
+                self.assertIsNotNone(callback)
+                self.assertIn(callback,self.app.root.tk.call('after','info'))
+            if destroy:
+                dock.destroy()
+                window.destroy()
+            else:
+                dock.Clear()
+            for callback in callbacks:
+                self.assertNotIn(callback,self.app.root.tk.call('after','info'))
+
+    def test_cascade_retries_do_not_raise_result_windows(self):
+        dock=self.app.resultsDock
+        window=dock.Track(tk.Toplevel(self.app.root))
+        window.geometry('+10+10')
+        self.app.root.update()
+        try:
+            with patch.object(window,'winfo_x',return_value=-1), \
+                 patch.object(window,'winfo_y',return_value=-1), \
+                 patch.object(window,'lift') as lift:
+                dock.Cascade([window])
+                lift.assert_not_called()
+        finally:
+            dock.CancelCascade()
+            window.destroy()
+
+    def test_virtual_probe_results_dock_round_trip(self):
+        import numpy as np
+        import SignalIntegrity.App
+        from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHeadless
+        self.assertFalse(self.app.resultsDock.winfo_manager())
+        example=Path(__file__).resolve().parents[3]/'SignalIntegrity'/'App'/'Examples'/'VirtualProbingExample'/'VirtualProbeExample.si'
+        self.app.OpenProjectFile(str(example),showError=False,readOnly=False)
+        SignalIntegrity.App.Preferences['Appearance.ProgressDialog']=False
+        SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+            self.app.onCalculate()
+        error.assert_not_called()
+        self.assertTrue(self.app.ReadOnly())
+        self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
+        results=self.app.resultsDock.results
+        self.assertEqual(len(results),1)
+        self.assertEqual(results[0]['type'],'virtual probe')
+        labels=[self.app.resultsDock.tree.item(item,'text') for item in self.app.resultsDock.tree.get_children()]
+        self.assertIn('Transfer Parameters',labels)
+        self.assertIn('Eye Diagram: Vout2',labels)
+        eyeItem=next(item for item in self.app.resultsDock.tree.get_children()
+                     if self.app.resultsDock.tree.item(item,'text') == 'Eye Diagram: Vout2')
+        self.assertEqual([self.app.resultsDock.tree.item(item,'text')
+                          for item in self.app.resultsDock.tree.get_children(eyeItem)],
+                         ['Sampled Waveforms'])
+        self.assertTrue(self.app.resultsDock.expanded)
+        self.app.root.update()
+        self.assertGreater(self.app.resultsDock.winfo_width(),64)
+        self.app.resultsDock.SetWidth(64)
+        self.app.root.update()
+        self.assertLessEqual(self.app.resultsDock.winfo_width(),64)
+        self.app.resultsDock.StartResize(SimpleNamespace(x_root=300))
+        self.app.resultsDock.Resize(SimpleNamespace(x_root=150))
+        self.assertTrue(self.app.resultsDock.expanded)
+        self.app.showResultsDock.set(False)
+        self.app.onViewDockedResults()
+        self.assertFalse(self.app.resultsDock.winfo_ismapped())
+        self.app.showResultsDock.set(True)
+        self.app.onViewDockedResults()
+        self.app.root.update()
+        self.assertTrue(self.app.resultsDock.winfo_ismapped())
+        filename=str(self.targetDir/'results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        headless=SignalIntegrityAppHeadless()
+        self.assertTrue(headless.OpenProjectFile(filename))
+        saved=headless.GetSavedResults()
+        self.assertEqual(saved['type'],'virtual probe')
+        np.testing.assert_array_equal(saved['transfer matrices'],results[0]['transfer matrices'])
+        self.app.resultsDock.SetWidth(64)
+        self.app.OpenProjectFile(filename,showError=False,readOnly=False)
+        self.assertTrue(self.app.ReadOnly())
+        self.assertFalse(self.app.resultsDock.expanded)
+        self.assertEqual(len(self.app.resultsDock.results),1)
+        self.app.resultsDock.UndockAll()
+        self.assertEqual(len(self.app.resultsDock.windows),len(labels))
+        self.assertTrue(all(window.winfo_exists() for window in self.app.resultsDock.windows))
+        for _ in range(25):
+            self.app.root.after(100,self.app.root.quit)
+            self.app.root.mainloop()
+            positions=[(window.winfo_x(),window.winfo_y()) for window in self.app.resultsDock.windows]
+            if len(set(positions)) == len(positions):
+                break
+        self.assertEqual(len(set(positions)),len(positions))
+        self.assertEqual(sorted(positions),positions)
+        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        waveform=self.app.resultsDock.windows[0]
+        self.assertGreater(stack.index(str(waveform)),stack.index(str(self.app.root)))
+        eye=self.app.resultsDock.windows[labels.index('Eye Diagram: Vout2')]
+        from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
+        dock=self.app.resultsDock
+        eyeItem=next(item for item in dock.tree.get_children()
+                     if dock.tree.item(item,'text') == 'Eye Diagram: Vout2')
+        openEye=dock.actions[eyeItem]
+        def openEyeWithSchematicRaised():
+            window=openEye()
+            self.app.root.update_idletasks()
+            self.app.root.lift()
+            return window
+        with patch.dict(dock.actions,{eyeItem:openEyeWithSchematicRaised}), \
+             patch.object(dock,'LoadingMessage',side_effect=lambda:DelayedInformationMessage(
+                 self.app,'Loading Results','Please wait',delay=0)):
+            dock.UndockAll()
+        self.app.root.update()
+        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        self.assertGreater(stack.index(str(eye)),stack.index(str(self.app.root)))
+        with patch.object(eye,'CalculateEyeDiagram') as calculate:
+            eye.UpdateWaveforms()
+        calculate.assert_called_once()
+        waveform.onExamineTransferMatrices()
+        child=self.app.resultsDock.windows[-1]
+        self.assertTrue(child.winfo_exists())
+        self.app.onMakeWritable()
+        self.assertFalse(self.app.ReadOnly())
+        self.assertEqual(self.app.resultsDock.results,[])
+        self.assertEqual(self.app.resultsDock.windows,[])
+        self.assertFalse(child.winfo_exists())
+        self.assertFalse(self.app.resultsDock.winfo_manager())
+
+    def test_eye_result_tree_opens_available_views_and_tabs(self):
+        import numpy as np
+        import SignalIntegrity.App
+        from SignalIntegrity.Lib.Eye.EyeDiagramBitmap import EyeDiagramBitmap
+        from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
+        from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+        project=Path(__file__).resolve().parents[3]/'SignalIntegrity'/'App'/'Examples'/'VirtualProbingExample'/'VirtualProbeExample.si'
+        self.app.OpenProjectFile(str(project),showError=False,readOnly=False)
+        SignalIntegrity.App.Preferences['Appearance.ProgressDialog']=False
+        SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+        for device in self.app.Drawing.schematic.CircuitDevices():
+            if device['ref'] is not None and device['ref'].GetValue() == 'Vout2':
+                device.configuration['Measure.Measure']=True
+                device.configuration['Bathtub.Measure']=True
+        self.app.onCalculate()
+        filename=str(self.targetDir/'eye-tree.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        dock=self.app.resultsDock
+        tree=dock.tree
+
+        def children(parent=''):
+            return {tree.item(item,'text'):item for item in tree.get_children(parent)}
+
+        def select(item):
+            self.selectResultAboveSchematic(item)
+
+        waveformItem=next(item for label,item in children().items() if label.startswith('Virtual Probe: '))
+        tree.item(waveformItem,open=True)
+        self.assertEqual(list(children(waveformItem)),
+                         dock.results[0]['output waveform labels'])
+        firstLabel=dock.results[0]['output waveform labels'][0]
+        select(children(waveformItem)[firstLabel])
+        self.assertEqual(dock.windows[-1].totalwaveformNamesList,[firstLabel])
+        self.assertIs(dock.windows[-1].totalwaveformList[0],dock.results[0]['output waveforms'][0])
+        select(children()['Transfer Parameters'])
+        self.assertTrue(dock.windows[-1].title().startswith('Transfer Parameters'))
+        self.assertTrue(dock.windows[-1].winfo_viewable())
+        eyeItem=children()['Eye Diagram: Vout2']
+        self.assertTrue(tree.item(eyeItem,'open'))
+        eyeChildren=children(eyeItem)
+        self.assertIn('Bathtub Curve',eyeChildren)
+        self.assertIn('Sampled Waveforms',eyeChildren)
+        measurementItem=eyeChildren['Eye Measurements']
+        self.assertTrue(tree.item(measurementItem,'open'))
+        tabs=children(measurementItem)
+        self.assertEqual(set(tabs),{'Vertical/Horizontal','Error Rates'})
+        select(tabs['Error Rates'])
+        eye=dock.eyeWindows[id(dock.results[0]['eye diagrams'][0])]
+        measurements=eye.eyeDiagramMeasurementsDialog
+        self.assertEqual(measurements.tabControl.index(measurements.tabControl.select()),1)
+        self.assertTrue(measurements.winfo_viewable())
+        self.assertFalse(eye.winfo_viewable())
+        select(tabs['Vertical/Horizontal'])
+        self.assertIs(eye.eyeDiagramMeasurementsDialog,measurements)
+        self.assertEqual(measurements.tabControl.index(measurements.tabControl.select()),0)
+        select(eyeChildren['Bathtub Curve'])
+        self.assertTrue(eye.bathtubCurveDialog.winfo_viewable())
+        select(eyeChildren['Sampled Waveforms'])
+        self.assertTrue(eye.simulatorDialog.winfo_viewable())
+        select(eyeChildren['Sampled Waveforms'])
+        select(eyeItem)
+        eye.destroy()
+        self.assertFalse(measurements.winfo_exists())
+        select(tabs['Error Rates'])
+        eye=dock.eyeWindows[id(dock.results[0]['eye diagrams'][0])]
+        measurements=eye.eyeDiagramMeasurementsDialog
+        self.assertTrue(measurements.winfo_viewable())
+        self.assertEqual(measurements.tabControl.index(measurements.tabControl.select()),1)
+
+        waveform=Waveform(TimeDescriptor(0.,1024,4.e9),
+                          np.repeat(np.random.default_rng(42).choice([1.e-3,2.e-3,3.e-3,4.e-3],256),4).tolist())
+        bitmap=EyeDiagramBitmap(Rows=64,Cols=16,BaudRate=1.e9,prbswf=waveform,
+                                Levels=4,EnhancementMode='None',UpsampleMethod='Linear')
+        bitmap.Measure(WaveformType='W')
+        bitmap.OpticalMeasure('W',PinW=.01)
+        result=dock.results[0]
+        result['eye diagrams'][0].measDict=bitmap.measDict
+        dock.Clear()
+        self.assertFalse(measurements.winfo_exists())
+        dock.SetResults([result])
+        eyeItem=children()['Eye Diagram: Vout2']
+        measurementItem=children(eyeItem)['Eye Measurements']
+        optical=children(measurementItem)['Optical']
+        select(optical)
+        eye=dock.eyeWindows[id(result['eye diagrams'][0])]
+        self.assertEqual(eye.eyeDiagramMeasurementsDialog.tabControl.index(
+            eye.eyeDiagramMeasurementsDialog.tabControl.select()),2)
+        self.assertTrue(eye.eyeDiagramMeasurementsDialog.winfo_viewable())
+        self.app.onMakeWritable()
+        self.assertFalse(eye.winfo_exists())
+
+    def test_noise_result_tree_opens_measurements_and_transfer(self):
+        import SignalIntegrity.App
+        project=Path(__file__).resolve().parents[3]/'Test'/'TestSignalIntegrity'/'TestStatisticalNoise'/'StatisticalNoise.si'
+        self.app.OpenProjectFile(str(project),showError=False,readOnly=False)
+        SignalIntegrity.App.Preferences['Appearance.ProgressDialog']=False
+        SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+        probe=next(device for device in self.app.Drawing.schematic.CircuitDevices()
+                   if device['ref'] is not None and device['ref'].GetValue() == 'Uncomp')
+        probe['noise']['Value']='full breakdown'
+        self.app.onCalculate()
+        filename=str(self.targetDir/'noise-tree.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        dock=self.app.resultsDock
+        tree=dock.tree
+        noiseItem=next(item for item in tree.get_children()
+                       if tree.item(item,'text').startswith('Noise: ') and 'Full Breakdown' not in tree.item(item,'text'))
+        tree.item(noiseItem,open=True)
+        children={tree.item(item,'text'):item for item in tree.get_children(noiseItem)}
+        self.assertEqual(set(children),{'Noise Measurements','Noise Transfer Parameters'})
+        self.selectResultAboveSchematic(children['Noise Measurements'])
+        noise=dock.noiseWindows[(id(dock.results[0]),None)]
+        self.assertTrue(noise.noiseMeasurementsDialog.winfo_viewable())
+        self.assertFalse(noise.winfo_viewable())
+        noise.destroy()
+        self.selectResultAboveSchematic(children['Noise Measurements'])
+        noise=dock.noiseWindows[(id(dock.results[0]),None)]
+        self.assertTrue(noise.noiseMeasurementsDialog.winfo_viewable())
+        self.selectResultAboveSchematic(children['Noise Transfer Parameters'])
+        self.assertTrue(dock.windows[-1].title().startswith('Noise Transfer Parameters'))
+        self.assertTrue(dock.windows[-1].winfo_viewable())
+        breakdown=next(item for item in tree.get_children()
+                       if tree.item(item,'text') == 'Noise: Uncomp - Full Breakdown')
+        breakdownMeasurements=tree.get_children(breakdown)
+        self.assertEqual([tree.item(item,'text') for item in breakdownMeasurements],['Noise Measurements'])
+        self.selectResultAboveSchematic(breakdownMeasurements[0])
+        breakdownWindow=dock.noiseWindows[(id(dock.results[0]),'Uncomp')]
+        self.assertTrue(breakdownWindow.noiseMeasurementsDialog.winfo_viewable())
+        self.selectResultAboveSchematic(noiseItem)
+        self.selectResultAboveSchematic(breakdown)
+        self.app.onMakeWritable()
+        self.assertFalse(noise.winfo_exists())
+        self.assertFalse(breakdownWindow.winfo_exists())
+
+    def test_writable_project_opened_with_arguments_can_save_results(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.SParameters.SParameters import SParameters
+        self.app.OpenProjectFile(self.target,showError=False,args={'x':'3'},readOnly=False)
+        sp=SParameters([0.,1e9],[[[0.]],[[0.]]])
+        self.app.InstallResults([Result('s-parameters',{'s-parameters':sp,'file names':'result.s1p'})])
+        self.assertTrue(self.app.ReadOnly())
+        self.assertTrue(self.app.SaveProjectDoer.active)
+        filename=str(self.targetDir/'arguments-result.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+
+    def test_network_analyzer_scattering_from_complex_waves(self):
+        import numpy as np
+        from SignalIntegrity.App.NetworkAnalyzer import ScatteringFromWaves
+        incident=[[1,1j],[0,1]]
+        reflected=[[2,1+2j],[3,4+3j]]
+        np.testing.assert_allclose(ScatteringFromWaves(incident,reflected),[[2,1],[3,4]])
+        with self.assertRaises(np.linalg.LinAlgError):
+            ScatteringFromWaves([[1,0],[0,0]],reflected)
+
+    def test_network_analyzer_docks_both_calculation_results(self):
+        import SignalIntegrity.App
+        root=Path(__file__).resolve().parents[3]
+        project=root/'Test'/'TestSignalIntegrity'/'TestVNACalibrationObject'/'Load1.si'
+        self.app.OpenProjectFile(str(project),showError=False,readOnly=False)
+        SignalIntegrity.App.Preferences['Appearance.ProgressDialog']=False
+        SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+            self.app.onCalculate()
+        error.assert_not_called()
+        self.assertEqual([result['type'] for result in self.app.resultsDock.results],
+                         ['network analyzer','s-parameters'])
+        labels=[self.app.resultsDock.tree.item(item,'text') for item in self.app.resultsDock.tree.get_children()]
+        self.assertIn('Transfer Parameters',labels)
+        filename=str(self.targetDir/'network-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        self.assertEqual(len(self.app.resultsDock.results),2)
+        self.app.resultsDock.UndockAll()
+        self.assertEqual(len(self.app.resultsDock.windows),len(labels))
+
+    def test_headless_results_open_in_dock(self):
+        from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHeadless
+        root=Path(__file__).resolve().parents[3]
+        project=root/'SignalIntegrity'/'App'/'Examples'/'VirtualProbingExample'/'VirtualProbeExample.si'
+        headless=SignalIntegrityAppHeadless()
+        self.assertTrue(headless.OpenProjectFile(str(project)))
+        result=headless.VirtualProbe(EyeDiagrams=True)
+        filename=str(self.targetDir/'headless-results.si')
+        headless.SaveProjectToFile(filename,results=result)
+        self.app.OpenProjectFile(filename,showError=False)
+        self.assertTrue(self.app.ReadOnly())
+        labels=[self.app.resultsDock.tree.item(item,'text') for item in self.app.resultsDock.tree.get_children()]
+        self.assertIn('Transfer Parameters',labels)
+        self.assertIn('Eye Diagram: Vout2',labels)
+        self.app.resultsDock.UndockAll()
+        self.assertEqual(len(self.app.resultsDock.windows),len(labels))
+
+    def test_save_without_results_keeps_current_dock(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.SParameters.SParameters import SParameters
+        sp=SParameters([0.,1e9],[[[0.]],[[0.]]])
+        self.app.InstallResults([Result('s-parameters',{'s-parameters':sp,'file names':'result.s1p'})])
+        filename=str(self.targetDir/'without-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=None):
+            self.assertFalse(self.app.SaveProjectToFile(filename))
+        self.assertFalse(Path(filename).exists())
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=False):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.assertEqual(len(self.app.resultsDock.results),1)
+        self.app.OpenProjectFile(filename,showError=False,readOnly=False)
+        self.assertFalse(self.app.ReadOnly())
+        self.assertEqual(self.app.resultsDock.results,[])
+        self.assertFalse(self.app.resultsDock.winfo_manager())
+
+    def test_undo_after_making_results_writable_does_not_save_stale_results(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.SParameters.SParameters import SParameters
+        sp=SParameters([0.,1e9],[[[0.]],[[0.]]])
+        self.app.InstallResults([Result('s-parameters',{'s-parameters':sp,'file names':'result.s1p'})])
+        filename=str(self.targetDir/'saved-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        self.app.onMakeWritable()
+        self.app.onUndo()
+        self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        self.assertEqual(self.app.resultsDock.results,[])
+
+    def test_calculating_does_not_lose_unsaved_schematic_changes(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.SParameters.SParameters import SParameters
+        SignalIntegrity.App.Preferences['ProjectFiles.AskToSaveCurrentFile']=True
+        SignalIntegrity.App.Project['Variables'].VariableByName('x')['Value']='3'
+        self.app.history.Event('edit variable')
+        sp=SParameters([0.,1e9],[[[0.]],[[0.]]])
+        self.app.InstallResults([Result('s-parameters',{'s-parameters':sp,'file names':'result.s1p'})])
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=False) as prompt:
+            self.assertTrue(self.app.CheckSaveCurrentProject())
+        prompt.assert_called_once()
+
+    def test_partial_calculation_failure_status_survives_result_installation(self):
+        from SignalIntegrity.App.Result import Result
+
+        def successfulCalculation():
+            self.app.statusbar.set('Calculation Complete')
+            self.app.RecordResult(Result('simulation',{}))
+
+        def failedCalculation():
+            self.app.statusbar.set('%s','Calculation Failed: 50%')
+
+        with patch.object(self.app.SimulateDoer,'Execute',side_effect=successfulCalculation), \
+             patch.object(self.app.CalculateSParametersDoer,'Execute',side_effect=failedCalculation), \
+             patch.object(self.app.VirtualProbeDoer,'Execute'), \
+             patch.object(self.app.DeembedDoer,'Execute'), \
+             patch.object(self.app.CalculateErrorTermsDoer,'Execute'):
+            self.app.onCalculate()
+        self.assertTrue(self.app.ReadOnly())
+        self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Failed: 50%')
+
+    def test_calculation_expands_dock_without_overriding_view_or_width(self):
+        from SignalIntegrity.App.Result import Result
+
+        dock=self.app.resultsDock
+        self.assertFalse(dock.expanded)
+        with patch.object(self.app.simulator,'Simulate',return_value=None):
+            self.app.onSimulate()
+        self.assertFalse(dock.expanded)
+        self.assertEqual(dock.results,[])
+
+        self.app.showResultsDock.set(False)
+        self.app.onViewDockedResults()
+        result=Result('simulation',{'output waveforms':[0.5],'output waveform labels':['output']})
+        with patch.object(self.app.simulator,'Simulate',return_value=result):
+            self.app.onSimulate()
+            self.app.root.update()
+            self.assertTrue(dock.expanded)
+            self.assertEqual(int(dock.cget('width')),260)
+            self.assertFalse(dock.winfo_ismapped())
+            self.assertFalse(self.app.showResultsDock.get())
+            dock.SetWidth(375)
+            self.app.onSimulate()
+            self.assertEqual(int(dock.cget('width')),375)
+            dock.SetWidth(64)
+            self.app.onSimulate()
+            self.assertTrue(dock.expanded)
+            self.assertEqual(int(dock.cget('width')),260)
+
+    def test_calibration_result_round_trip(self):
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.Measurement.Calibration.Calibration import Calibration
+        from SignalIntegrity.Lib.Measurement.Calibration.ErrorTerms import ErrorTerms
+        calibration=Calibration(1,[0.,1e9])
+        calibration.ET=[ErrorTerms([[[0.1,0.9,0.05]]]),ErrorTerms([[[0.2,0.8,0.06]]])]
+        self.app.InstallResults([Result('error terms',{'error terms':calibration,'file names':'result.cal'})])
+        filename=str(self.targetDir/'calibration.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        restored=self.app.resultsDock.results[0]['error terms']
+        self.assertEqual(restored.ET[1].ET,calibration.ET[1].ET)
+        self.selectResultAboveSchematic(self.app.resultsDock.tree.get_children()[0])
+        self.assertEqual(len(self.app.resultsDock.windows),1)
+
+    def test_calculation_results_are_docked_and_saved(self):
+        import SignalIntegrity.App
+        root=Path(__file__).resolve().parents[3]
+        projects=[
+            (root/'SignalIntegrity'/'App'/'Examples'/'RC.si','simulation'),
+            (root/'SignalIntegrity'/'App'/'Examples'/'telegrapherTestTwoPort.si','s-parameters'),
+            (root/'SignalIntegrity'/'App'/'Examples'/'DeembedCableFilter.si','de-embed'),
+            (root/'Test'/'TestSignalIntegrity'/'TestStatisticalNoise'/'StatisticalNoise.si','simulation'),
+        ]
+        SignalIntegrity.App.Preferences['Appearance.ProgressDialog']=False
+        SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+        for index,(project,kind) in enumerate(projects):
+            with self.subTest(project=project.name):
+                self.app.OpenProjectFile(str(project),showError=False,readOnly=False)
+                with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+                    self.app.onCalculate()
+                error.assert_not_called()
+                self.assertTrue(self.app.ReadOnly())
+                self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
+                self.assertTrue(self.app.resultsDock.expanded)
+                if project.name == 'RC.si':
+                    self.app.onCalculate()
+                    self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
+                    self.app.onMakeWritable()
+                    self.app.onSimulate()
+                    self.assertTrue(self.app.ReadOnly())
+                    self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
+                self.assertEqual(self.app.resultsDock.results[0]['type'],kind)
+                labels=[self.app.resultsDock.tree.item(item,'text') for item in self.app.resultsDock.tree.get_children()]
+                if kind == 'simulation':
+                    self.assertIn('Transfer Parameters',labels)
+                if project.name == 'StatisticalNoise.si':
+                    self.assertTrue(any(label.startswith('Noise: ') for label in labels))
+                filename=str(self.targetDir/('result'+str(index)+'.si'))
+                with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True), \
+                     patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+                    self.assertTrue(self.app.SaveProjectToFile(filename))
+                error.assert_not_called()
+                self.app.OpenProjectFile(filename,showError=False)
+                self.assertTrue(self.app.ReadOnly())
+                self.app.resultsDock.UndockAll()
+                self.assertEqual(len(self.app.resultsDock.windows),len(labels))
 
     def test_add_and_save_page_project(self):
         import SignalIntegrity.App
