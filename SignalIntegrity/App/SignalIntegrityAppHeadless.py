@@ -336,7 +336,7 @@ class SignalIntegrityAppHeadless(object):
                 allowParallel=self.AllowParallelization())
             if not callback == None:
                 snp.InstallCallback(callback)
-            snp.AddLines(self.NetListText())
+            snp.AddLines(netList.Text())
             transferMatrices=snp.TransferMatrices()
 
             outputWaveformLabels=netList.OutputNames()
@@ -480,7 +480,8 @@ class SignalIntegrityAppHeadless(object):
                         raise si.SignalIntegrityExceptionSimulator('Output waveforms empty: Decrease impulse response or increase waveform duration')
 
                     systemChanged=self.Drawing.schematic.UpdateDependentWaveforms(
-                        transferMatrices,outputWaveformLabels,outputWaveformList,i,otherWaveformLabels)
+                        transferMatrices,outputWaveformLabels,outputWaveformList,i,otherWaveformLabels,
+                        netlist=netList)
             except si.SignalIntegrityException as e:
                 return Result('simulation',None)
 
@@ -554,7 +555,8 @@ class SignalIntegrityAppHeadless(object):
                                            outputWaveformList,
                                            outputWaveformLabels,
                                            transferOutputNames,
-                                           sourceNames)
+                                           sourceNames,
+                                           netlist=netList)
         except ConfigurationError:
             raise
         except:
@@ -623,7 +625,7 @@ class SignalIntegrityAppHeadless(object):
             self.Drawing.DrawSchematic()
         netList=self.Drawing.schematic.NetList()
         if not self.CheckEquations(): return Result('virtual probe',None)
-        netListText=self.NetListText()
+        netListText=netList.Text()
         import SignalIntegrity.Lib as si
         cacheFileName=None
         if SignalIntegrity.App.Preferences['Cache.CacheResults']:
@@ -661,7 +663,7 @@ class SignalIntegrityAppHeadless(object):
         SignalIntegrity.App.Preferences['Calculation'].ApplyPreferences()
 
         try:
-            inputWaveformList=self.Drawing.schematic.InputWaveforms()
+            inputWaveformList=self.Drawing.schematic.MeasurementWaveforms(sourceNames)
             outputWaveformList = transferMatricesProcessor.ProcessWaveforms(inputWaveformList)
         except si.SignalIntegrityException as e:
             return Result('virtual probe',None)

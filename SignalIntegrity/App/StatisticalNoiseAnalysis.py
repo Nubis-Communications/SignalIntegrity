@@ -25,13 +25,15 @@ class StatisticalNoiseAnalysis(dict):
                  output_waveform_names,
                  transfer_output_names=None,
                  transfer_source_names=None,
-                 noise_output_names=None):
+                 noise_output_names=None,
+                 netlist=None):
 
         dict.__init__(self)
         from SignalIntegrity.App.ConfigurationProperty import ConfigurationError
 
         try:
-            netlist = schematic.NetList()
+            if netlist is None:
+                netlist = schematic.NetList()
 
             if netlist is None:
                 return
@@ -143,7 +145,7 @@ class StatisticalNoiseAnalysis(dict):
 
     @classmethod
     def WaveformProcessorInputNoise(cls,schematic,transfer_matrices,output_waveforms,
-                                    output_waveform_names,dependent_waveforms):
+                                    output_waveform_names,dependent_waveforms,netlist=None):
         """Calculate input SpectralDensity objects before each processor update.
 
         Includes hidden processor probes regardless of noise-display settings.
@@ -157,7 +159,8 @@ class StatisticalNoiseAnalysis(dict):
                                        for name in waveform.OutputPortName))
         if not input_names:
             return {}
-        netlist=schematic.NetList()
+        if netlist is None:
+            netlist=schematic.NetList()
         missing=[name for name in input_names if name not in netlist.OutputNames()]
         if missing:
             raise SignalIntegrityExceptionSimulator(
@@ -168,7 +171,7 @@ class StatisticalNoiseAnalysis(dict):
         outputs,sources,matrices=netlist.LinearizeWaveformProcessorTransferMatrices(
             transfer_matrices,includeProcessorInputs=True)
         analysis=cls(schematic,matrices,output_waveforms,output_waveform_names,
-                     outputs,sources,noise_output_names=input_names)
+                     outputs,sources,noise_output_names=input_names,netlist=netlist)
         return {name:analysis['output_noise_spectral_density'][name]['spectrum']
                 for name in input_names}
 

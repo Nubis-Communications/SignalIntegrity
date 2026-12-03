@@ -261,10 +261,37 @@ class LinesCache(ResultsCache):
                 linelist=sorted(keyLineList[key])
                 for line in linelist: reorderedText.append(key+' '+line)
             return reorderedText
-        hashed=repr(ReorderLexicographically(self.m_lines))+repr(self.m_f)+repr(self.m_Z0)+repr(self.m_args)+stuffToHash
+        orderedLines=''
+        if self.extra == '_cachedTransferMatrices':
+            from SignalIntegrity.Lib.Helpers.LineSplitter import LineSplitter
+            orderSensitiveCommands = {
+                'output', 'voltageoutput', 'eyeprobe', 'meas', 'stim', 'stimdef',
+                'voltagesource', 'currentsource', 'voltagenoisesource',
+                'currentnoisesource', 'networkanalyzerport'}
+            lines=[]
+            segments=[]
+            segment=[]
+            for line in self.m_lines:
+                tokens=LineSplitter(line)
+                if tokens and (tokens[0] in orderSensitiveCommands or tokens[0].startswith('$')):
+                    lines.append(line)
+                if tokens and (tokens[0] == 'var' or tokens[0].startswith('$')):
+                    boundary=ReorderLexicographically([line])
+                    if boundary:
+                        segments.append(ReorderLexicographically(segment))
+                        segments.append(boundary)
+                        segment=[]
+                else:
+                    segment.append(line)
+            segments.append(ReorderLexicographically(segment))
+            # Variable definitions are sequential, including their position relative to devices.
+            # The marker also invalidates transfer matrices cached before order was hashed.
+            parserType=type(self).__module__+'.'+type(self).__qualname__
+            orderedLines=repr(('transfer-matrix-order-v3', parserType, lines, segments))
+        hashed=repr(ReorderLexicographically(self.m_lines))+repr(self.m_f)+repr(self.m_Z0)+repr(self.m_args)+stuffToHash+orderedLines
         if self.logging:
             with open(self.filename+'_hash.txt','w') as f:
-                f.write((repr(ReorderLexicographically(self.m_lines))+repr(self.m_f)+repr(self.m_Z0)+repr(self.m_args)+stuffToHash).replace(' ','\n'))
+                f.write(hashed.replace(' ','\n'))
         return ResultsCache.HashValue(self,hashed)
     def CheckTimes(self,cacheFilename):
         """Checks the times for files associated with a netlist.\n
@@ -277,6 +304,7 @@ class LinesCache(ResultsCache):
         import os
         fileList={}
         from SignalIntegrity.Lib.Helpers.LineSplitter import LineSplitter
+        originalVars=self.m_vars.copy()
         try:
             for line in self.m_lines:
                 lineList=LineSplitter(line)
@@ -341,6 +369,9 @@ class LinesCache(ResultsCache):
                                                              for k in range(3,len(lineList),2)]}
         except IndexError:
             return False
+        finally:
+            # Timestamp checks must not change the variables used by the actual solve.
+            self.m_vars=originalVars
         try:
             cacheFileTime = os.path.getmtime(cacheFilename)
         except:

@@ -320,7 +320,8 @@ class Simulator(object):
                         return
                     #Now if that is fine - update the dependent waveforms
                     systemChanged=self.parent.Drawing.schematic.UpdateDependentWaveforms(
-                        self.transferMatrices,self.outputWaveformLabels,outputWaveformList,i,otherWaveformLabels)
+                        self.transferMatrices,self.outputWaveformLabels,outputWaveformList,i,otherWaveformLabels,
+                        netlist=netList)
             except si.SignalIntegrityException as e:
                 messagebox.showerror('Simulator',e.parameter+': '+e.message)
                 return
@@ -399,7 +400,8 @@ class Simulator(object):
                                            outputWaveformList,
                                            outputWaveformLabels,
                                            transferOutputNames,
-                                           self.sourceNames
+                                           self.sourceNames,
+                                           netlist=netList
                                            )
         except ConfigurationError:
             raise
@@ -484,7 +486,7 @@ class Simulator(object):
         SignalIntegrity.App.Preferences['Calculation'].ApplyPreferences()
 
         try:
-            self.inputWaveformList=self.parent.Drawing.schematic.InputWaveforms()
+            self.inputWaveformList=self.parent.Drawing.schematic.MeasurementWaveforms(self.sourceNames)
         except si.SignalIntegrityException as e:
             self.parent.statusbar.set('Calculation Failed')
             messagebox.showerror('Virtual Probe',e.parameter+': '+e.message)

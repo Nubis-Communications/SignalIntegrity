@@ -151,6 +151,71 @@ class TestSignalIntegrityAppHeadlessTest(unittest.TestCase):
                 with open(os.path.join(self.root,path+'.TpX')) as reference:
                     self.assertEqual(picture,reference.readlines())
 
+    def testVirtualProbeMeasurementWaveformsFollowMatrixColumnOrder(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import SignalIntegrity.App
+        import SignalIntegrity.Lib as si
+        from SignalIntegrity.App.Simulator import Simulator
+
+        project=os.path.join('Test','TestSignalIntegrity','TestSignalIntegrityApp',
+                             'VirtualProbeTests','comparison.si')
+        for gui in (False,True):
+            with self.subTest(gui=gui):
+                app=self.OpenProject(project)
+                schematic=app.Drawing.schematic
+                measures=[(i,device) for i,device in enumerate(schematic.deviceList)
+                          if device['partname'].GetValue() == 'Measure']
+                for _,device in measures:
+                    value=1. if device['ref'].GetValue() == 'PM' else 2.
+                    device.SetWaveform(si.td.wf.Waveform(
+                        si.td.wf.TimeDescriptor(0.,256,16.e9),value))
+                (first,_),(second,_)=measures
+                schematic.deviceList[first],schematic.deviceList[second]=(
+                    schematic.deviceList[second],schematic.deviceList[first])
+                netlist=schematic.NetList()
+                self.assertEqual(netlist.MeasureNames(),['PM','MM'])
+                self.assertEqual([device['ref'].GetValue() for device in schematic.deviceList
+                                  if device['partname'].GetValue() == 'Measure'],['MM','PM'])
+                SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+                properties=SignalIntegrity.App.Project['CalculationProperties']
+                properties['EndFrequency']=8.e9
+                properties['FrequencyPoints']=16
+                properties['UserSampleRate']=16.e9
+                app.Drawing.DrawSchematic()
+                frequencies=properties.FrequencyList()
+                matrices=si.fd.TransferMatrices(frequencies,
+                    [[[1.,0.] for _ in netlist.OutputNames()] for _ in frequencies])
+                with patch.object(si.p.VirtualProbeNumericParser,'TransferMatrices',return_value=matrices):
+                    if gui:
+                        app.statusbar=Mock()
+                        simulator=Simulator(app)
+                        simulator.UpdateEyeDiagrams=Mock(return_value=[])
+                        progress=lambda parent,title,owner,calculate,**kwargs:SimpleNamespace(GetResult=calculate)
+                        with patch('SignalIntegrity.App.Simulator.ProgressDialog',side_effect=progress):
+                            result=simulator.VirtualProbe()
+                    else:
+                        result=app.VirtualProbe()
+                self.assertTrue(result)
+                self.assertEqual(result['source names'],['PM','MM'])
+                self.assertAlmostEqual(result['output waveforms'][0][100],1.)
+
+    def testTransferMatricesUseSameNetlistAsLabels(self):
+        import SignalIntegrity.App
+        projects=[('SignalIntegrity\\App\\Examples\\RC.si','Simulate'),
+                  (self.virtualProbeProject,'VirtualProbe')]
+        for project,method in projects:
+            with self.subTest(method=method):
+                app=self.OpenProject(project)
+                SignalIntegrity.App.Preferences['Cache.CacheResults']=False
+                SignalIntegrity.App.Project['CalculationProperties.EndFrequency']=8.e9
+                SignalIntegrity.App.Project['CalculationProperties.FrequencyPoints']=16
+                with patch.object(app,'NetListText',side_effect=AssertionError('unexpected netlist rebuild')):
+                    result=getattr(app,method)(TransferMatricesOnly=True)
+                self.assertTrue(result)
+                self.assertEqual(result['transfer matrices'].Outputs,len(result['output waveform labels']))
+                self.assertEqual(result['transfer matrices'].Inputs,len(result['source names']))
+
     def testVirtualProbeEyeDiagrams(self):
         """VirtualProbe with EyeDiagrams=True calculates the eye diagrams of the eye probes that are on"""
         result=self.Calculate(self.OpenProject(self.virtualProbeProject),'VirtualProbe',EyeDiagrams=True)

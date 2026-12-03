@@ -942,6 +942,14 @@ optimize = 99
         np.testing.assert_allclose(noise['B_in1'].Values()[1:],
                                    [np.hypot(18.e-12,16.e-12)]*16,rtol=1.e-12)
         self.assertEqual(noise['A_in1'][0],0.)
+        reorderedNetlist=copy.copy(netlist)
+        reorderedNetlist.outputNames=['B_in1','A_in1','OUT']
+        schematic.NetList=lambda:reorderedNetlist
+        matchingNoise=StatisticalNoiseAnalysis.WaveformProcessorInputNoise(
+            schematic,matrices,waveforms,netlist.outputNames,dependent,netlist=netlist)
+        for name in noise:
+            np.testing.assert_allclose(matchingNoise[name].Values(),noise[name].Values())
+        schematic.NetList=lambda:netlist
         netlist.noiseSourceNames=[]
         quiet=StatisticalNoiseAnalysis.WaveformProcessorInputNoise(
             schematic,matrices,waveforms,netlist.outputNames,dependent)

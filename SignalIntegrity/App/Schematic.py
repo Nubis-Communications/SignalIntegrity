@@ -121,8 +121,28 @@ class Schematic(CallBacker):
                                                    if isinstance(wf,DependentWaveform))
         return inputWaveformList+deferredNoiseWaveforms
 
+    def MeasurementWaveforms(self,measurementNames):
+        from SignalIntegrity.Lib.Exception import SignalIntegrityExceptionVirtualProbe
+
+        measurements={}
+        for device in self.CircuitDevices():
+            if device['partname'].GetValue() == 'Measure':
+                name=device['ref'].GetValue()
+                if name in measurements:
+                    raise SignalIntegrityExceptionVirtualProbe('duplicate measurement name: '+name)
+                measurements[name]=device
+        waveforms=[]
+        for name in measurementNames:
+            if name not in measurements:
+                raise SignalIntegrityExceptionVirtualProbe('measurement not found: '+name)
+            waveform=measurements[name].Waveform(self.callback)
+            if waveform is None:
+                raise SignalIntegrityExceptionVirtualProbe('measurement waveform not found: '+name)
+            waveforms.append(waveform)
+        return waveforms
+
     def UpdateDependentWaveforms(self,transferMatrices,outputWaveformLabels,outputWaveformList,
-                                iteration,otherWaveformLabels):
+                                iteration,otherWaveformLabels,netlist=None):
         import hashlib
         from SignalIntegrity.Lib.TimeDomain.Waveform.DependentWaveform import DependentWaveform
         from SignalIntegrity.Lib.Exception import SignalIntegrityExceptionDependentWaveform
@@ -137,7 +157,7 @@ class Schematic(CallBacker):
         before=systemVariablesHash()
         inputNoise=StatisticalNoiseAnalysis.WaveformProcessorInputNoise(
             self,transferMatrices,outputWaveformList,
-            outputWaveformLabels+otherWaveformLabels,self.dependentWaveforms)
+            outputWaveformLabels+otherWaveformLabels,self.dependentWaveforms,netlist=netlist)
         DependentWaveform.UpdateWaveforms(self.dependentWaveforms,outputWaveformLabels,
                                          outputWaveformList,iteration,
                                          noise_spectral_densities=inputNoise)
