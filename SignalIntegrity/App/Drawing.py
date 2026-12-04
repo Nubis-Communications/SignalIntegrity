@@ -21,6 +21,7 @@ Drawing.py
 import tkinter as tk
 
 import copy
+import logging
 import re
 import sys
 
@@ -31,6 +32,7 @@ from SignalIntegrity.App.DeviceProperties import DevicePropertiesDialog
 from SignalIntegrity.App.PartPicture import PartPicture
 from SignalIntegrity.App.Wire import Wire
 from SignalIntegrity.App.Theme import ThemedCanvas
+from SignalIntegrity.App.SchematicAnnotation import DrawAnnotation,FitText,TextAnnotationDialog
 
 import SignalIntegrity.App.Project
 
@@ -66,6 +68,8 @@ class Drawing(tk.Frame):
         self.canvas.pack(side=tk.TOP, fill=tk.BOTH, expand=tk.YES)
         self.schematic = Schematic()
         self.pendingPageImport = None
+        self.annotationsToDuplicate = []
+        self.annotationImages = {}
         self.textEditor = None
         self.textEditBrowsing = False
         self.editableTextItems = {}
@@ -85,6 +89,7 @@ class Drawing(tk.Frame):
         self.canvasTearOffMenu=tk.Menu(self, tearoff=0)
         self.wireTearOffMenu=tk.Menu(self, tearoff=0)
         self.multipleSelectionsTearOffMenu=tk.Menu(self, tearoff=0)
+        self.annotationTearOffMenu=tk.Menu(self, tearoff=0)
         if self.parent.ReadOnly():
             return
         self.deviceTearOffMenu.add_command(label="Edit Properties",command=self.EditSelectedDevice)
@@ -95,6 +100,13 @@ class Drawing(tk.Frame):
         self.canvasTearOffMenu.add_command(label='Add Part',command=self.parent.onAddPart)
         self.canvasTearOffMenu.add_command(label='Add Wire',command=self.parent.onAddWire)
         self.canvasTearOffMenu.add_command(label='Add Port',command=self.parent.onAddPort)
+        self.canvasTearOffMenu.add_command(label='Add Text Box',command=self.parent.onAddTextAnnotation)
+        self.canvasTearOffMenu.add_command(label='Add Image',command=self.parent.onAddImageAnnotation)
+        self.canvasTearOffMenu.add_command(label='Paste',command=self.parent.onPasteAnnotation)
+        self.annotationTearOffMenu.add_command(label='Edit Text',command=self.EditSelectedAnnotation)
+        self.annotationTearOffMenu.add_command(label='Cut',command=self.CutMultipleSelections)
+        self.annotationTearOffMenu.add_command(label='Copy',command=self.DuplicateSelected)
+        self.annotationTearOffMenu.add_command(label='Delete',command=self.DeleteSelected)
         self.wireTearOffMenu.add_command(label="Delete Vertex",command=self.DeleteSelectedVertex)
         self.wireTearOffMenu.add_command(label="Duplicate Vertex",command=self.DuplicateSelectedVertex)
         self.wireTearOffMenu.add_command(label="Delete Wire",command=self.DeleteSelectedWire)
@@ -142,6 +154,27 @@ class Drawing(tk.Frame):
         grid=drawingPropertiesProject['Grid']*displayScale
         originx=drawingPropertiesProject['Originx']
         originy=drawingPropertiesProject['Originy']
+        annotations=SignalIntegrity.App.Project['Drawing.Schematic.Annotations']
+        if not onScreen and any(annotation['Kind']=='text' for annotation in annotations):
+            canvas.textCanvas=self.canvas
+        imageCache=self.annotationImages if onScreen else None
+        for annotation in annotations:
+            try:
+                DrawAnnotation(annotation,canvas,grid,(originx,originy),imageCache,onScreen)
+            except (ValueError,TypeError,OSError,tk.TclError) as error:
+                logging.getLogger(__name__).warning('Cannot draw schematic annotation: %s',error)
+                if onScreen:
+                    x=(annotation['Coord'][0]+originx)*grid
+                    y=(annotation['Coord'][1]+originy)*grid
+                    canvas.create_text(x,y,text='Invalid annotation',anchor='nw',fill='red')
+                else:
+                    raise
+        if onScreen:
+            activeImages={(annotation['Data'],
+                           (max(1,round(annotation['Width']*grid)),
+                            max(1,round(annotation['Height']*grid))))
+                          for annotation in annotations if annotation['Kind']=='image'}
+            self.annotationImages={key:value for key,value in imageCache.items() if key in activeImages}
         if evaluateEquations:
             SignalIntegrity.App.Project.EvaluateEquations()
         schematicPropertiesItems=SignalIntegrity.App.Project['Variables'].DisplayItems(True,False,False)
@@ -237,13 +270,14 @@ class Drawing(tk.Frame):
         self.parent.CalculateErrorTermsDoer.Activate(canCalculateErrorTerms)
         self.parent.CalculateSParametersFromNetworkAnalyzerModelDoer.Activate(canCalculateSParametersFromNetworkAnalyzerModel)
         self.parent.SimulateNetworkAnalyzerModelDoer.Activate(canSimulateNetworkAnalyzerModel)
-        self.parent.ClearProjectDoer.Activate(foundSomething and writable)
+        hasDrawing=foundSomething or bool(annotations)
+        self.parent.ClearProjectDoer.Activate(hasDrawing and writable)
         self.parent.ExportNetListDoer.Activate(foundSomething)
-        self.parent.ExportTpXDoer.Activate(foundSomething)
-        self.parent.ExportPngDoer.Activate(foundSomething)
-        self.parent.PanDoer.Activate(foundSomething and writable)
-        self.parent.ZoomInDoer.Activate(foundSomething and writable)
-        self.parent.ZoomOutDoer.Activate(foundSomething and writable)
+        self.parent.ExportTpXDoer.Activate(hasDrawing)
+        self.parent.ExportPngDoer.Activate(hasDrawing)
+        self.parent.PanDoer.Activate(hasDrawing and writable)
+        self.parent.ZoomInDoer.Activate(hasDrawing and writable)
+        self.parent.ZoomOutDoer.Activate(hasDrawing and writable)
         return canvas
     def EditSelectedDevice(self):
         if self.parent.ReadOnly():
@@ -520,6 +554,21 @@ class Drawing(tk.Frame):
             self.DeleteSelectedDevice()
         elif self.stateMachine.state=='Multiple Selections':
             self.DeleteMultipleSelections()
+        elif self.stateMachine.state=='AnnotationSelected':
+            self.DeleteMultipleSelections()
+    def EditSelectedAnnotation(self):
+        selected=[annotation for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']
+                  if annotation['Selected']]
+        if self.parent.ReadOnly() or len(selected)!=1 or selected[0]['Kind']!='text':
+            return
+        dialog=TextAnnotationDialog(self.parent.root,selected[0])
+        if dialog.result is None:
+            return
+        for key,value in dialog.result.items():
+            selected[0][key]=value
+        FitText(selected[0],self.canvas,self.DisplayGrid())
+        self.parent.history.Event('edit text box')
+        self.DrawSchematic()
     def DeleteSelectedDevice(self):
         del self.schematic.deviceList[self.deviceSelectedIndex]
         self.stateMachine.Nothing()
@@ -556,13 +605,17 @@ class Drawing(tk.Frame):
                 newWireProject['Vertices']=newWire
                 newWireListProject.append(copy.deepcopy(newWireProject))
         SignalIntegrity.App.Project['Drawing.Schematic.Wires']=newWireListProject
+        SignalIntegrity.App.Project['Drawing.Schematic.Annotations']=[
+            annotation for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']
+            if not annotation['Selected']]
         self.schematic.deviceList=newDeviceList
         if advanceStateMachine:
             self.stateMachine.Nothing()
         self.parent.history.Event('delete selections')
     def CutMultipleSelections(self):
-        if self.stateMachine.state in ('DeviceSelected','Multiple Selections'):
-            self.DuplicateMultipleSelections(False)
+        if self.stateMachine.state in ('DeviceSelected','Multiple Selections','AnnotationSelected'):
+            if not self.DuplicateMultipleSelections(False):
+                return
             self.DeleteMultipleSelections(False)
             self.stateMachine.MultipleItemsOnClipboard()
     def DuplicateSelected(self):
@@ -570,10 +623,13 @@ class Drawing(tk.Frame):
             self.DuplicateMultipleSelections()
         elif self.stateMachine.state=='DeviceSelected':
             self.DuplicateSelectedDevice()
+        elif self.stateMachine.state=='AnnotationSelected':
+            self.DuplicateMultipleSelections()
     def DuplicateMultipleSelections(self,advanceStateMachine=True):
-        if self.stateMachine.state in ('DeviceSelected','Multiple Selections'):
+        if self.stateMachine.state in ('DeviceSelected','Multiple Selections','AnnotationSelected'):
             self.pendingPageImport=None
             self.devicesToDuplicate=[]
+            self.annotationsToDuplicate=[]
             originSet=False
             originx=0
             originy=0
@@ -616,8 +672,24 @@ class Drawing(tk.Frame):
                                 originy=min(originy,vertexCoord[1])
                 if len(newWireProject['Vertices']) >= 2:
                     self.wiresToDuplicate.append(newWireProject)
+            for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']:
+                if annotation['Selected']:
+                    self.annotationsToDuplicate.append(copy.deepcopy(annotation))
+                    x,y=annotation['Coord']
+                    if not originSet:
+                        originSet=True
+                        originx,originy=x,y
+                    else:
+                        originx=min(originx,x)
+                        originy=min(originy,y)
             if not originSet:
-                return
+                return False
+            if self.annotationsToDuplicate:
+                if not self.parent.CopyAnnotationToSystemClipboard(self.annotationsToDuplicate,
+                        bool(self.devicesToDuplicate or self.wiresToDuplicate)):
+                    return False
+            else:
+                self.parent.annotationClipboardFingerprint=None
             # originx and originy are the upper leftmost coordinates in the selected stuff
             for device in self.devicesToDuplicate:
                 device.partPicture.current.SetOrigin((device.partPicture.current.origin[0]-originx,device.partPicture.current.origin[1]-originy))
@@ -625,8 +697,14 @@ class Drawing(tk.Frame):
                 for vertexProject in wireProject['Vertices']:
                     vertexCoord=vertexProject['Coord']
                     vertexProject['Coord']=(vertexCoord[0]-originx,vertexCoord[1]-originy)
+            for annotation in self.annotationsToDuplicate:
+                x,y=annotation['Coord']
+                annotation['Coord']=(x-originx,y-originy)
+            self.parent.RememberSchematicClipboard(self.devicesToDuplicate,self.wiresToDuplicate,
+                                                   self.annotationsToDuplicate)
             if advanceStateMachine:
                 self.stateMachine.MultipleItemsOnClipboard()
+            return True
     def InitFromProject(self,resize=True,addTabHeight=False):
         drawingProperties=SignalIntegrity.App.Project['Drawing.DrawingProperties']
         # the canvas and geometry must be set prior to the remainder of the schematic initialization

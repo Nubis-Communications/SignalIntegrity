@@ -31,6 +31,8 @@ import sys
 import copy
 import os
 import io
+import base64
+import uuid
 import xml.etree.ElementTree as ET
 
 # import matplotlib
@@ -163,6 +165,13 @@ class SignalIntegrityApp(tk.Frame):
         self.DeleteSelectedDoer = Doer(self.onDeleteSelected).AddKeyBindElement(self.root,'Delete').AddHelpElement('Control-Help:Delete-Selected').AddToolTip('Delete selected elements')
         self.DuplicateSelectedDoer = Doer(self.onDuplicateSelected).AddKeyBindElement(self.root,'<Control-c>').AddHelpElement('Control-Help:Duplicate-Selected').AddToolTip('Duplicate selected elements')
         self.CutSelectedDoer = Doer(self.onCutMultipleSelections).AddKeyBindElement(self.root,'<Control-x>').AddHelpElement('Control-Help:Cut-Selected').AddToolTip('Cut selected elements')
+        self.PasteAnnotationDoer = Doer(self.onPasteAnnotation).AddKeyBindElement(self.root,'<Control-v>').DisableHelp().AddToolTip('Paste a schematic selection, image or text')
+        self.AddTextAnnotationDoer = Doer(self.onAddTextAnnotation).DisableHelp().AddToolTip('Add a text box')
+        self.AddImageAnnotationDoer = Doer(self.onAddImageAnnotation).DisableHelp().AddToolTip('Add an image')
+        self.annotationClipboardFingerprint=None
+        self.annotationClipboardItems=None
+        self.annotationClipboardToken=None
+        self.annotationClipboardMixed=False
         # ------
         self.AddPartDoer = Doer(self.onAddPart).AddHelpElement('Control-Help:Add-Part').AddToolTip('Add a part to the schematic')
         self.AddNetNameDoer = Doer(self.onAddNetName).AddHelpElement('Control-Help:Add-Net-Name').AddToolTip('Add a net name to the schematic')
@@ -270,6 +279,7 @@ class SignalIntegrityApp(tk.Frame):
         self.DeleteSelectedDoer.AddMenuElement(EditMenu,label='Delete Selected',accelerator='Del',underline=0)
         self.DuplicateSelectedDoer.AddMenuElement(EditMenu,label='Duplicate Selected',accelerator='Ctrl+C',underline=1)
         self.CutSelectedDoer.AddMenuElement(EditMenu,label='Cut Selected',accelerator='Ctrl+tk.X',underline=0)
+        self.PasteAnnotationDoer.AddMenuElement(EditMenu,label='Paste',accelerator='Ctrl+V',underline=0)
         # ------
         PartsMenu=tk.Menu(self)
         TheMenu.add_cascade(label='Parts',menu=PartsMenu,underline=0)
@@ -281,6 +291,9 @@ class SignalIntegrityApp(tk.Frame):
         self.AddStimDoer.AddMenuElement(PartsMenu,label='Add Stim',underline=5)
         self.AddUnknownDoer.AddMenuElement(PartsMenu,label='Add Unknown',underline=4)
         self.AddSystemDoer.AddMenuElement(PartsMenu,label='Add System',underline=4)
+        PartsMenu.add_separator()
+        self.AddTextAnnotationDoer.AddMenuElement(PartsMenu,label='Add Text Box',underline=4)
+        self.AddImageAnnotationDoer.AddMenuElement(PartsMenu,label='Add Image',underline=4)
         PartsMenu.add_separator()
         self.DeletePartDoer.AddMenuElement(PartsMenu,label='Delete Part',underline=0)
         PartsMenu.add_separator()
@@ -366,7 +379,10 @@ class SignalIntegrityApp(tk.Frame):
         self.AddPartDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'edit-add-2.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.DeleteSelectedDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'edit-delete-6.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.AddWireDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'draw-line-3.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
+        self.AddTextAnnotationDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'text-box.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
+        self.AddImageAnnotationDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'photo.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.DuplicateSelectedDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'edit-copy-3.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
+        self.PasteAnnotationDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'edit-paste.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.RotatePartDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'object-rotate-left-4.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.FlipPartHorizontallyDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'object-flip-horizontal-3.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.FlipPartVerticallyDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'object-flip-vertical-3.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
@@ -1106,8 +1122,10 @@ class SignalIntegrityApp(tk.Frame):
             return
         drawing,devices,variables,equations=imported
         wires=copy.deepcopy(drawing['Schematic.Wires'])
+        annotations=copy.deepcopy(drawing['Schematic.Annotations'])
         coordinates=[device.partPicture.current.origin for device in devices]
         coordinates.extend(vertex['Coord'] for wire in wires for vertex in wire['Vertices'])
+        coordinates.extend(annotation['Coord'] for annotation in annotations)
         if not coordinates:
             messagebox.showinfo('Import Page','The source page is empty.',parent=self.root)
             return
@@ -1120,10 +1138,14 @@ class SignalIntegrityApp(tk.Frame):
             for vertex in wire['Vertices']:
                 x,y=vertex['Coord']
                 vertex['Coord']=(x-originx,y-originy)
+        for annotation in annotations:
+            x,y=annotation['Coord']
+            annotation['Coord']=(x-originx,y-originy)
         if SignalIntegrity.App.Project.activePage != index:
             self.ShowSchematicPage(index)
         self.Drawing.devicesToDuplicate=devices
         self.Drawing.wiresToDuplicate=wires
+        self.Drawing.annotationsToDuplicate=annotations
         self.Drawing.pendingPageImport=(variables,equations)
         self.Drawing.stateMachine.MultipleItemsOnClipboard(force=True)
 
@@ -1455,6 +1477,144 @@ class SignalIntegrityApp(tk.Frame):
             ImageGrab.grab().crop((x,y,x1,y1)).save(filename)
         except:
             messagebox.showerror('Export Bitmap Image','Image could not be generated or written ')
+
+    def PlaceAnnotation(self,annotation):
+        if self.ReadOnly() or self.Drawing.stateMachine.state=='NoProject':
+            return
+        self.Drawing.pendingPageImport=None
+        self.Drawing.devicesToDuplicate=[]
+        self.Drawing.wiresToDuplicate=[]
+        self.Drawing.annotationsToDuplicate=[annotation]
+        self.Drawing.stateMachine.MultipleItemsOnClipboard(force=True)
+
+    def onAddTextAnnotation(self):
+        if self.ReadOnly() or self.Drawing.stateMachine.state=='NoProject':
+            return
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        from SignalIntegrity.App.SchematicAnnotation import FitText,TextAnnotationDialog
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        dialog=TextAnnotationDialog(self.root,annotation)
+        if dialog.result is None:
+            return
+        for key,value in dialog.result.items():
+            annotation[key]=value
+        FitText(annotation,self.Drawing.canvas,self.Drawing.DisplayGrid())
+        self.PlaceAnnotation(annotation)
+
+    def onAddImageAnnotation(self):
+        if self.ReadOnly() or self.Drawing.stateMachine.state=='NoProject':
+            return
+        filename=AskOpenFileName(parent=self.root,title='Add Image',
+                                 filetypes=[('Images','*.png *.jpg *.jpeg *.gif *.bmp *.tif *.tiff'),
+                                            ('All files','*')])
+        if filename is None:
+            return
+        try:
+            with open(filename,'rb') as source:
+                data=source.read()
+            with Image.open(io.BytesIO(data)) as image:
+                image.load()
+                width,height=image.size
+            from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+            annotation=AnnotationConfiguration()
+            annotation['Kind']='image'
+            annotation['Data']=base64.b64encode(data).decode('ascii')
+            annotation['Width']=8.0
+            annotation['Height']=8.0*height/width
+        except (OSError,ValueError,Image.DecompressionBombError) as error:
+            messagebox.showerror('Add Image','Could not open image:\n'+str(error),parent=self.root)
+            return
+        self.PlaceAnnotation(annotation)
+
+    @staticmethod
+    def ImageClipboardFingerprint(image):
+        image=image.convert('RGBA')
+        return ('image',image.size,image.tobytes())
+
+    def AnnotationClipboardToken(self,kind):
+        if sys.platform=='win32':
+            import ctypes
+            sequence=ctypes.windll.user32.GetClipboardSequenceNumber()
+            return ('windows',sequence) if sequence else None
+        if sys.platform.startswith('linux') and kind=='text':
+            try:
+                owner=self.root.tk.call('selection','own','-selection','CLIPBOARD')
+            except tk.TclError:
+                return None
+            return ('tk-owner',str(owner)) if owner else None
+        return None
+
+    def CopyAnnotationToSystemClipboard(self,annotations,mixed):
+        from SignalIntegrity.App.SchematicAnnotation import DecodeImage
+        from SignalIntegrity.App.AnnotationClipboard import CopyImage,ClipboardError
+        try:
+            if len(annotations)==1 and not mixed and annotations[0]['Kind']=='image':
+                image=DecodeImage(annotations[0])
+                CopyImage(image)
+                self.annotationClipboardFingerprint=self.ImageClipboardFingerprint(image)
+                self.annotationClipboardMixed=False
+            else:
+                text=(annotations[0]['Text'] if len(annotations)==1 and not mixed else
+                      'SignalIntegrity selection '+str(uuid.uuid4()))
+                self.root.clipboard_clear()
+                self.root.clipboard_append(text)
+                self.root.update_idletasks()
+                self.annotationClipboardFingerprint=('text',text)
+                self.annotationClipboardMixed=len(annotations)!=1 or mixed
+            self.annotationClipboardToken=self.AnnotationClipboardToken(self.annotationClipboardFingerprint[0])
+        except (ClipboardError,OSError,ValueError,tk.TclError) as error:
+            messagebox.showerror('Copy','Could not copy to clipboard:\n'+str(error),parent=self.root)
+            return False
+        return True
+
+    def RememberSchematicClipboard(self,devices,wires,annotations):
+        self.annotationClipboardItems=copy.deepcopy((devices,wires,annotations))
+
+    def onPasteAnnotation(self):
+        if self.ReadOnly() or self.Drawing.stateMachine.state=='NoProject':
+            return
+        focus=self.root.focus_get()
+        if isinstance(focus,(tk.Entry,tk.Text,ttk.Entry)):
+            return
+        from SignalIntegrity.App.AnnotationClipboard import PasteImage,ClipboardError,ClipboardUnavailableError
+        from SignalIntegrity.App.SchematicAnnotation import ImageAnnotation,FitText
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        try:
+            try:
+                text=self.root.clipboard_get()
+            except tk.TclError:
+                text=None
+            try:
+                image=PasteImage()
+            except ClipboardUnavailableError:
+                if text is None:
+                    raise
+                image=None
+            fingerprint=(self.ImageClipboardFingerprint(image) if image is not None else
+                         ('text',text) if text is not None else None)
+            if fingerprint is None:
+                raise ValueError('The clipboard does not contain supported text or an image.')
+            token=self.AnnotationClipboardToken(fingerprint[0])
+            owned=(self.annotationClipboardMixed or
+                   (token is not None and token==self.annotationClipboardToken))
+            if owned and fingerprint==self.annotationClipboardFingerprint and self.annotationClipboardItems is not None:
+                devices,wires,annotations=copy.deepcopy(self.annotationClipboardItems)
+                self.Drawing.pendingPageImport=None
+                self.Drawing.devicesToDuplicate=devices
+                self.Drawing.wiresToDuplicate=wires
+                self.Drawing.annotationsToDuplicate=annotations
+                self.Drawing.stateMachine.MultipleItemsOnClipboard(force=True)
+            elif image is not None:
+                self.PlaceAnnotation(ImageAnnotation(image))
+            else:
+                annotation=AnnotationConfiguration()
+                annotation['Kind']='text'
+                annotation['Text']=text
+                FitText(annotation,self.Drawing.canvas,self.Drawing.DisplayGrid())
+                self.PlaceAnnotation(annotation)
+        except (ClipboardError,OSError,ValueError,tk.TclError) as error:
+            messagebox.showerror('Paste','Could not paste clipboard contents:\n'+str(error),parent=self.root)
 
     def onAddPart(self):
         deviceList=DeviceList+DeviceListUnknown+DeviceListSystem+[DeviceWaveformProcessorPythonScriptPicker()]

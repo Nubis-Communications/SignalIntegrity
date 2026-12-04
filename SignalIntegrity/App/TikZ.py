@@ -40,7 +40,7 @@ class TikZ(object):
         self.lineList.append('\\end{document}\n')
         return self
     def WriteToFile(self,fileName):
-        with open(fileName,"w") as f:
+        with open(fileName,"w",encoding='utf-8') as f:
             for line in self.lineList:
                 f.write(line)
         return self
@@ -83,6 +83,21 @@ class TikZ(object):
         line=line[:-4]+';\n'
         self.lineList.append(line)
     def create_text(self, *args, **kw):
+        if kw.get('annotation'):
+            replacements={'\\':r'\textbackslash{}','{':r'\{','}':r'\}','%':r'\%',
+                          '$':r'\$','&':r'\&','#':r'\#','_':r'\_','^':r'\textasciicircum{}',
+                          '~':r'\textasciitilde{}'}
+            text=''.join(replacements.get(char,char) for char in kw['text'])
+            red,green,blue=kw['rgb']
+            size=kw['fontsize']
+            style=('\\bfseries ' if kw['bold'] else '')+('\\itshape ' if kw['italic'] else '')
+            color='{rgb,255:red,'+str(red)+';green,'+str(green)+';blue,'+str(blue)+'}'
+            self.lineList.append('\\node[anchor=north west,text='+color+'] ('+
+                                 self.Format(float(args[0])*self.scale)+','+
+                                 self.Format(-float(args[1])*self.scale)+') {'+
+                                 '\\fontsize{'+self.Format(size)+'}{'+self.Format(size*1.2)+
+                                 '}\\selectfont '+style+text+'};\n')
+            return
         line='\\draw'
         if 'fill' in kw:
             line=line+'['+kw['fill']+']'

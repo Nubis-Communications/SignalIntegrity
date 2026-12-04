@@ -128,6 +128,293 @@ class TestSchematicPages(unittest.TestCase):
              patch('tkinter.simpledialog.askstring',return_value='Imported'):
             self.app.onAddSchematicPageFromProject()
 
+    def test_annotation_placement_alpha_resize_export_and_history(self):
+        import SignalIntegrity.App
+        from PIL import Image,ImageTk
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        from SignalIntegrity.App.SchematicAnnotation import DecodeImage,FitText,ImageAnnotation
+        from SignalIntegrity.App.TikZ import TikZ
+        from SignalIntegrity.App.TpX import TpX
+
+        drawing=self.app.Drawing
+        project=SignalIntegrity.App.Project
+        netlist=self.app.NetListText()
+        text=AnnotationConfiguration()
+        text['Kind']='text'
+        text['Text']='Line & one\nLine # two'
+        text['Color']='#1278ab'
+        FitText(text,drawing.canvas,drawing.DisplayGrid())
+        self.app.PlaceAnnotation(text)
+        grid=drawing.DisplayGrid()
+        props=project['Drawing.DrawingProperties']
+        def event(x,y):
+            return SimpleNamespace(x=(x+props['Originx'])*grid,y=(y+props['Originy'])*grid)
+        drawing.stateMachine.onMouseButton1_MultipleItemsOnClipboard(event(18,3))
+        self.assertEqual(drawing.stateMachine.state,'AnnotationSelected')
+        image=ImageAnnotation(Image.new('RGBA',(4,2),(255,0,0,64)))
+        self.app.PlaceAnnotation(image)
+        drawing.stateMachine.onMouseButton1_MultipleItemsOnClipboard(event(22,8))
+        annotations=project['Drawing.Schematic.Annotations']
+        self.assertEqual(len(annotations),2)
+        self.assertEqual(DecodeImage(annotations[1]).getpixel((0,0)),(255,0,0,64))
+        drawn=next(iter(drawing.annotationImages.values()))
+        self.assertEqual(ImageTk.getimage(drawn).getpixel((0,0))[3],64)
+        selected=annotations[1]
+        start=event(selected['Coord'][0]+selected['Width'],selected['Coord'][1]+selected['Height'])
+        drawing.stateMachine.onMouseButton1_AnnotationSelected(start)
+        drawing.stateMachine.onMouseButton1Motion_AnnotationSelected(event(34,14))
+        drawing.stateMachine.onMouseButton1Release_AnnotationSelected(event(34,14))
+        self.assertAlmostEqual(selected['Width'],12.0)
+        self.assertAlmostEqual(selected['Height'],6.0)
+        self.assertEqual(self.app.NetListText(),netlist)
+        tikz=''.join(drawing.DrawSchematic(TikZ()).Finish().lineList)
+        tpx=''.join(drawing.DrawSchematic(TpX()).Finish().lineList)
+        self.assertIn(r'Line \& one',tikz)
+        self.assertIn(r'Line \# two',tikz)
+        self.assertIn('Line &amp; one',tpx)
+        self.assertNotIn('includegraphics',tikz)
+        drawing.DeleteSelected()
+        self.assertEqual(len(project['Drawing.Schematic.Annotations']),1)
+        self.app.onUndo()
+        self.assertEqual(len(project['Drawing.Schematic.Annotations']),2)
+        self.assertAlmostEqual(project['Drawing.Schematic.Annotations'][1]['Width'],12.0)
+        self.app.onRedo()
+        self.assertEqual(len(project['Drawing.Schematic.Annotations']),1)
+
+    def test_annotation_mixed_selection_and_external_clipboard(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        from SignalIntegrity.App.SchematicAnnotation import FitText
+        project=SignalIntegrity.App.Project
+        drawing=self.app.Drawing
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        annotation['Text']='first'
+        annotation['Coord']=(20,4)
+        FitText(annotation,drawing.canvas,drawing.DisplayGrid())
+        project['Drawing.Schematic.Annotations']=[annotation]
+        drawing.schematic.deviceList[0].selected=True
+        annotation['Selected']=True
+        drawing.Button1Coord=(20,4)
+        drawing.Button1Augmentor=(0,0)
+        drawing.stateMachine.DispatchBasedOnSelections()
+        self.assertEqual(drawing.stateMachine.state,'Multiple Selections')
+        with patch.object(self.app,'CopyAnnotationToSystemClipboard',return_value=True):
+            drawing.DuplicateMultipleSelections()
+        self.assertEqual(len(drawing.annotationsToDuplicate),1)
+        self.assertEqual(len(drawing.devicesToDuplicate),1)
+        with patch.object(self.app.root,'clipboard_get',return_value='external text'), \
+             patch.object(self.app.root,'focus_get',return_value=drawing.canvas), \
+             patch('SignalIntegrity.App.AnnotationClipboard.PasteImage',return_value=None):
+            self.app.onPasteAnnotation()
+        self.assertEqual(drawing.annotationsToDuplicate[0]['Text'],'external text')
+        self.assertEqual(drawing.devicesToDuplicate,[])
+
+    def test_annotation_only_page_import_and_read_only_commands(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration,ProjectFile
+        from SignalIntegrity.App.ProjectFileBase import ProjectFileBase
+        source=ProjectFile()
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        annotation['Text']='annotation only'
+        annotation['Coord']=(3,4)
+        source['Drawing.Schematic.Annotations']=[annotation]
+        ProjectFileBase.Write(source,self.source)
+        with patch('SignalIntegrity.App.SignalIntegrityApp.AskOpenFileName',return_value=self.source):
+            self.app.onImportSchematicPage(0)
+        self.assertEqual(self.app.Drawing.stateMachine.state,'MultipleItemsOnClipboard')
+        self.assertEqual(self.app.Drawing.annotationsToDuplicate[0]['Coord'],(0,0))
+        grid=self.app.Drawing.DisplayGrid()
+        props=SignalIntegrity.App.Project['Drawing.DrawingProperties']
+        self.app.Drawing.stateMachine.onMouseButton1_MultipleItemsOnClipboard(
+            SimpleNamespace(x=(15+props['Originx'])*grid,y=(4+props['Originy'])*grid))
+        self.assertEqual(SignalIntegrity.App.Project['Drawing.Schematic.Annotations'][0]['Coord'],(15,4))
+        self.app.onMakeReadOnly()
+        self.assertFalse(self.app.AddTextAnnotationDoer.active)
+        self.assertFalse(self.app.AddImageAnnotationDoer.active)
+        self.assertFalse(self.app.PasteAnnotationDoer.active)
+
+    def test_annotation_image_import_survives_source_removal_and_save(self):
+        import SignalIntegrity.App
+        from PIL import Image
+        from SignalIntegrity.App.SchematicAnnotation import DecodeImage
+        imagePath=self.targetDir/'transparent.png'
+        Image.new('RGBA',(3,5),(10,20,30,70)).save(str(imagePath))
+        with patch('SignalIntegrity.App.SignalIntegrityApp.AskOpenFileName',return_value=str(imagePath)):
+            self.app.onAddImageAnnotation()
+        imagePath.unlink()
+        drawing=self.app.Drawing
+        grid=drawing.DisplayGrid()
+        props=SignalIntegrity.App.Project['Drawing.DrawingProperties']
+        event=SimpleNamespace(x=(15+props['Originx'])*grid,y=(3+props['Originy'])*grid)
+        drawing.stateMachine.onMouseButton1_MultipleItemsOnClipboard(event)
+        filename=str(self.targetDir/'embedded.si')
+        self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False,readOnly=False)
+        annotation=SignalIntegrity.App.Project['Drawing.Schematic.Annotations'][0]
+        self.assertEqual(DecodeImage(annotation).getpixel((0,0)),(10,20,30,70))
+
+    def test_annotation_cut_failure_preserves_source_and_native_paste(self):
+        import SignalIntegrity.App
+        from PIL import Image
+        from SignalIntegrity.App.AnnotationClipboard import ClipboardError
+        from SignalIntegrity.App.SchematicAnnotation import DecodeImage,ImageAnnotation
+        drawing=self.app.Drawing
+        annotation=ImageAnnotation(Image.new('RGBA',(2,2),(4,5,6,80)))
+        annotation['Selected']=True
+        SignalIntegrity.App.Project['Drawing.Schematic.Annotations']=[annotation]
+        drawing.Button1Coord=(0,0)
+        drawing.Button1Augmentor=(0,0)
+        drawing.stateMachine.DispatchBasedOnSelections()
+        with patch('SignalIntegrity.App.AnnotationClipboard.CopyImage',side_effect=ClipboardError('unavailable')), \
+             patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+            drawing.CutMultipleSelections()
+        error.assert_called_once()
+        self.assertEqual(len(SignalIntegrity.App.Project['Drawing.Schematic.Annotations']),1)
+        with patch.object(self.app.root,'clipboard_get',side_effect=tk.TclError('not text')), \
+             patch.object(self.app.root,'focus_get',return_value=drawing.canvas), \
+             patch('SignalIntegrity.App.AnnotationClipboard.PasteImage',
+                   return_value=Image.new('RGBA',(2,2),(3,4,5,60))):
+            self.app.onPasteAnnotation()
+        self.assertEqual(DecodeImage(drawing.annotationsToDuplicate[0]).getpixel((0,0)),(3,4,5,60))
+
+    def test_text_selection_resize_reflow_and_keyboard_undo(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        from SignalIntegrity.App.SchematicAnnotation import FitText
+        drawing=self.app.Drawing
+        project=SignalIntegrity.App.Project
+        text=AnnotationConfiguration()
+        text['Kind']='text'
+        text['Text']='One two three four five six seven eight'
+        text['Coord']=(18,2)
+        FitText(text,drawing.canvas,drawing.DisplayGrid())
+        project['Drawing.Schematic.Annotations']=[text]
+        self.app.history.Event('add text')
+        grid=drawing.DisplayGrid()
+        props=project['Drawing.DrawingProperties']
+        def event(x,y):
+            return SimpleNamespace(x=(x+props['Originx'])*grid,y=(y+props['Originy'])*grid)
+        drawing.stateMachine.Nothing(True)
+        drawing.stateMachine.onMouseButton1_Nothing(event(18.5,2.2))
+        self.assertEqual(drawing.stateMachine.state,'AnnotationSelected')
+        height=text['Height']
+        drawing.stateMachine.onMouseButton1_AnnotationSelected(
+            event(text['Coord'][0]+text['Width'],text['Coord'][1]+text['Height']))
+        drawing.stateMachine.onMouseButton1Motion_AnnotationSelected(event(21,3))
+        drawing.stateMachine.onMouseButton1Release_AnnotationSelected(event(21,3))
+        self.assertAlmostEqual(text['Width'],3)
+        self.assertGreater(text['Height'],height)
+        drawing.stateMachine.onRightKey_MultipleSelections(None)
+        self.assertEqual(text['Coord'],(19,2))
+        self.app.onUndo()
+        restored=project['Drawing.Schematic.Annotations'][0]
+        self.assertEqual(restored['Coord'],(18,2))
+        self.assertAlmostEqual(restored['Width'],3)
+
+    def test_annotation_selection_does_not_override_circuit_device(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        drawing=self.app.Drawing
+        device=drawing.schematic.deviceList[0]
+        picture=device.partPicture.current
+        x=picture.origin[0]+(picture.innerBox[0][0]+picture.innerBox[1][0])/2
+        y=picture.origin[1]+(picture.innerBox[0][1]+picture.innerBox[1][1])/2
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        annotation['Coord']=(x-1,y-1)
+        SignalIntegrity.App.Project['Drawing.Schematic.Annotations']=[annotation]
+        drawing.stateMachine.Nothing(True)
+        grid=drawing.DisplayGrid()
+        props=SignalIntegrity.App.Project['Drawing.DrawingProperties']
+        with patch.object(drawing,'EditTextAt',return_value=False):
+            drawing.stateMachine.onMouseButton1_Nothing(
+                SimpleNamespace(x=(x+props['Originx'])*grid,y=(y+props['Originy'])*grid))
+        self.assertTrue(device.selected)
+        self.assertFalse(annotation['Selected'])
+        drawing.stateMachine.Nothing(True)
+        annotation['Selected']=True
+        drawing.Button1Coord=annotation['Coord']
+        drawing.Button1Augmentor=(0,0)
+        drawing.stateMachine.DispatchBasedOnSelections()
+        with patch.object(drawing,'EditTextAt',return_value=False):
+            drawing.stateMachine.onMouseButton1_AnnotationSelected(
+                SimpleNamespace(x=(x+props['Originx'])*grid,y=(y+props['Originy'])*grid))
+        self.assertTrue(device.selected)
+        self.assertFalse(annotation['Selected'])
+
+    def test_selected_annotation_is_deselected_when_made_read_only(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        drawing=self.app.Drawing
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        annotation['Selected']=True
+        SignalIntegrity.App.Project['Drawing.Schematic.Annotations']=[annotation]
+        drawing.Button1Coord=(0,0)
+        drawing.Button1Augmentor=(0,0)
+        drawing.stateMachine.DispatchBasedOnSelections()
+        self.assertEqual(drawing.stateMachine.state,'AnnotationSelected')
+        self.app.onMakeReadOnly()
+        self.assertEqual(drawing.stateMachine.state,'Nothing')
+        self.assertFalse(annotation['Selected'])
+        self.assertFalse(self.app.DeleteSelectedDoer.active)
+        self.assertFalse(self.app.CutSelectedDoer.active)
+
+    def test_text_copy_preserves_style_internally_but_honors_external_changes(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration
+        drawing=self.app.Drawing
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        annotation['Text']='copied'
+        annotation['Color']='#123456'
+        annotation['Coord']=(15,4)
+        annotation['Selected']=True
+        SignalIntegrity.App.Project['Drawing.Schematic.Annotations']=[annotation]
+        drawing.Button1Coord=(15,4)
+        drawing.Button1Augmentor=(0,0)
+        drawing.stateMachine.DispatchBasedOnSelections()
+        clipboard=[]
+        with patch.object(self.app.root,'clipboard_clear',side_effect=lambda: clipboard.clear()), \
+             patch.object(self.app.root,'clipboard_append',side_effect=lambda value: clipboard.append(value)), \
+             patch.object(self.app.root,'clipboard_get',side_effect=lambda: clipboard[0]), \
+             patch.object(self.app.root,'focus_get',return_value=drawing.canvas), \
+             patch.object(self.app,'AnnotationClipboardToken',
+                          side_effect=[('owner',1),('owner',1),('owner',2),('owner',3)]), \
+             patch('SignalIntegrity.App.AnnotationClipboard.PasteImage',return_value=None):
+            drawing.DuplicateSelected()
+            self.assertEqual(clipboard,['copied'])
+            self.app.onPasteAnnotation()
+            self.assertEqual(drawing.annotationsToDuplicate[0]['Color'],'#123456')
+            self.app.onPasteAnnotation()
+            self.assertEqual(drawing.annotationsToDuplicate[0]['Text'],'copied')
+            self.assertEqual(drawing.annotationsToDuplicate[0]['Color'],'black')
+            clipboard[0]='external'
+            self.app.onPasteAnnotation()
+            self.assertEqual(drawing.annotationsToDuplicate[0]['Text'],'external')
+            self.assertEqual(drawing.annotationsToDuplicate[0]['Color'],'black')
+
+    def test_annotation_page_duplicate_and_save(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProjectFile import AnnotationConfiguration,ProjectFile
+        project=SignalIntegrity.App.Project
+        annotation=AnnotationConfiguration()
+        annotation['Kind']='text'
+        annotation['Text']='page text'
+        project['Drawing.Schematic.Annotations']=[annotation]
+        with patch('tkinter.simpledialog.askstring',return_value='Copy'):
+            self.app.onDuplicateSchematicPage(0)
+        self.assertEqual(project.PageDrawings()[1]['Schematic.Annotations'][0]['Text'],'page text')
+        project.PageDrawings()[1]['Schematic.Annotations'][0]['Text']='copy text'
+        self.assertEqual(project.PageDrawings()[0]['Schematic.Annotations'][0]['Text'],'page text')
+        destination=str(self.targetDir/'page.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.AskSaveAsFilename',return_value=destination):
+            self.app.onSaveSchematicPage(1)
+        saved=ProjectFile().Read(destination)
+        self.assertEqual(saved['Drawing.Schematic.Annotations'][0]['Text'],'copy text')
+
     def test_project_opens_when_saved_results_cannot_be_read(self):
         import SignalIntegrity.App
         from SignalIntegrity.App.Result import Result

@@ -184,11 +184,37 @@ class DrawingPropertiesConfiguration(XMLConfiguration):
         self.Add(XMLPropertyDefaultInt('Originy',4))
         self.Add(XMLPropertyDefaultString('Geometry','711x363+27+56'))
 
+class AnnotationConfiguration(XMLConfiguration):
+    """Page-local image or text; position and dimensions are in grid units."""
+    def __init__(self):
+        XMLConfiguration.__init__(self,'Annotation')
+        self.Add(XMLPropertyDefaultString('Kind','image'))
+        self.Add(XMLPropertyDefaultCoord('Coord',(0,0)))
+        self.Add(XMLPropertyDefaultFloat('Width',8.0))
+        self.Add(XMLPropertyDefaultFloat('Height',4.0))
+        self.Add(XMLPropertyDefaultString('Data',''))
+        self.Add(XMLPropertyDefaultString('Text',''))
+        self.Add(XMLPropertyDefaultString('FontFamily','Arial'))
+        self.Add(XMLPropertyDefaultFloat('FontSize',12.0))
+        self.Add(XMLPropertyDefaultBool('FontBold',False))
+        self.Add(XMLPropertyDefaultBool('FontItalic',False))
+        self.Add(XMLPropertyDefaultString('Color','black'))
+        self.Add(XMLPropertyDefaultBool('Selected',False,write=False))
+
+    def InitFromXML(self,element):
+        XMLConfiguration.InitFromXML(self,element)
+        # ElementTree reads empty string elements as None.
+        for name,property in self.dict.items():
+            if property.dict['type'] == 'string' and self[name] is None:
+                self[name]=''
+        return self
+
 class SchematicConfiguration(XMLConfiguration):
     def __init__(self):
         XMLConfiguration.__init__(self,'Schematic')
         self.Add(XMLProperty('Devices',[DeviceConfiguration() for _ in range(0)],'array',arrayType=DeviceConfiguration()))
         self.Add(XMLProperty('Wires',[WireConfiguration() for _ in range(0)],'array',arrayType=WireConfiguration()))
+        self.Add(XMLProperty('Annotations',[],'array',arrayType=AnnotationConfiguration()))
     def Device(self,name):
         """Find a device locally, then on other pages of the current project.
 
@@ -782,6 +808,7 @@ class ProjectFile(ProjectFileBase):
         self['SavedResults']=''
         self.dict['Drawing']['Schematic.Devices']=[]
         self.dict['Drawing']['Schematic.Wires']=[]
+        self.dict['Drawing']['Schematic.Annotations']=[]
         self['Variables.Items']=[]
         self['Equations.Lines']=[]
         super().FromText(text)

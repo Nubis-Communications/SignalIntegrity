@@ -19,6 +19,7 @@ TpX.py
 # You should have received a copy of the GNU General Public License along with this program.
 # If not, see <https://www.gnu.org/licenses/>
 import math
+from xml.sax.saxutils import quoteattr
 
 class TpX(object):
     def __init__(self):
@@ -30,7 +31,7 @@ class TpX(object):
         self.lineList=self.lineList+['%</TpX>\n']
         return self
     def WriteToFile(self,fileName):
-        with open(fileName,"w") as f:
+        with open(fileName,"w",encoding='utf-8') as f:
             for line in self.lineList:
                 f.write(line)
         return self
@@ -70,6 +71,14 @@ class TpX(object):
         line=line[:-1]+'</polyline>\n'
         self.lineList.append(line)
     def create_text(self, *args, **kw):
+        if kw.get('annotation'):
+            red,green,blue=kw['rgb']
+            color='#{:02x}{:02x}{:02x}'.format(red,green,blue)
+            self.lineList.append('%  <text x="'+self.Format(float(args[0])*self.scale)+
+                                 '" y="'+self.Format(-float(args[1])*self.scale)+
+                                 '" t='+quoteattr(kw['text'])+' h="'+
+                                 self.Format(kw['fontsize']*self.scale)+'" halign="l" lc="'+color+'"/>\n')
+            return
         x=float(args[0])*self.scale
         y=-1.*float(args[1]+4)*self.scale
         if 'anchor' in kw:

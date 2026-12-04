@@ -60,6 +60,36 @@ class DrawingStateMachine(object):
         for wireProject in SignalIntegrity.App.Project['Drawing.Schematic.Wires']:
             for vertexProject in wireProject['Vertices']:
                 vertexProject['Selected']=False
+    def UnselectAllAnnotations(self):
+        if SignalIntegrity.App.Project is not None:
+            for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']:
+                annotation['Selected']=False
+    def AnnotationAt(self,coord,augmentor=(0,0),selectedOnly=False):
+        x=coord[0]+augmentor[0]
+        y=coord[1]+augmentor[1]
+        annotations=SignalIntegrity.App.Project['Drawing.Schematic.Annotations']
+        for annotation in reversed(annotations):
+            ax,ay=annotation['Coord']
+            if (not selectedOnly or annotation['Selected']) and ax<=x<=ax+annotation['Width'] and ay<=y<=ay+annotation['Height']:
+                return annotation
+        return None
+    def CircuitAtButton1(self):
+        coord=self.parent.Button1Coord
+        augmentor=self.parent.Button1Augmentor
+        return (any(device.IsAt(coord,augmentor,0.1) for device in self.parent.schematic.deviceList) or
+                any(segment.IsAt(coord,augmentor,0.2)
+                    for wire in SignalIntegrity.App.Project['Drawing.Schematic.Wires']
+                    for segment in SegmentList(wire)))
+    def SelectAnnotationsInRectangle(self,coord,augmentor,previous=None):
+        x1=self.parent.Button1Coord[0]+self.parent.Button1Augmentor[0]
+        y1=self.parent.Button1Coord[1]+self.parent.Button1Augmentor[1]
+        x2=coord[0]+augmentor[0]
+        y2=coord[1]+augmentor[1]
+        for index,annotation in enumerate(SignalIntegrity.App.Project['Drawing.Schematic.Annotations']):
+            x,y=annotation['Coord']
+            inside=(min(x1,x2)<=x and x+annotation['Width']<=max(x1,x2) and
+                    min(y1,y2)<=y and y+annotation['Height']<=max(y1,y2))
+            annotation['Selected']=inside or (previous is not None and previous[index])
     def SaveButton1Coordinates(self,event):
         self.parent.Button1Coord=self.parent.NearestGridCoordinate(event.x,event.y)
         self.parent.Button1Augmentor=self.parent.AugmentorToGridCoordinate(event.x,event.y)
@@ -89,6 +119,10 @@ class DrawingStateMachine(object):
                         AtLeastOneVertexSelected=True
                         self.parent.w = w
                         self.parent.v = v
+        selectedAnnotations=[annotation for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']
+                             if annotation['Selected']]
+        if selectedAnnotations and (AtLeastOneDeviceSelected or AtLeastOneVertexSelected or len(selectedAnnotations)>1):
+            MultipleThingsSelected=True
 
         if AtLeastOneDeviceSelected and AtLeastOneVertexSelected:
             MultipleThingsSelected=True
@@ -98,6 +132,9 @@ class DrawingStateMachine(object):
             self.DeviceSelected()
         elif AtLeastOneVertexSelected:
             self.WireSelected()
+        elif selectedAnnotations:
+            self.parent.annotationSelected=selectedAnnotations[0]
+            self.AnnotationSelected()
         else:
             if nothingSelectedState == None:
                 self.Nothing()
@@ -127,6 +164,11 @@ class DrawingStateMachine(object):
                     wire = segmentList.Wire()
                     wireProject['Vertices']=[vertex for vertex in wire]
                     break
+        if not selectedSomething:
+            annotation=self.AnnotationAt(self.parent.Button1Coord,self.parent.Button1Augmentor)
+            if annotation is not None:
+                annotation['Selected']=True
+                selectedSomething=True
         return selectedSomething
 
     def SelectedThingIsAtButton2Coordinate(self):
@@ -137,6 +179,8 @@ class DrawingStateMachine(object):
             for vertexProject in wireProject['Vertices']:
                 if vertexProject['Selected'] and vertexProject.IsAt(self.parent.Button2Coord,self.parent.Button2Augmentor,0.2):
                     return True
+        if self.AnnotationAt(self.parent.Button2Coord,self.parent.Button2Augmentor,True) is not None:
+            return True
         return False
 
     def onMouseButton1TryToSelectSomething(self,event):
@@ -207,12 +251,19 @@ class DrawingStateMachine(object):
                         vertexProject['Coord']=vertex['Coord']
                         vertexProject['Selected']=vertex['Selected']
                     break
+        if not toggledSomething:
+            annotation=self.AnnotationAt(self.parent.Button1Coord,self.parent.Button1Augmentor)
+            if annotation is not None:
+                annotation['Selected']=not annotation['Selected']
+                toggledSomething=True
         if toggledSomething:
             self.parent.DrawSchematic()
             self.DispatchBasedOnSelections()
             return
 
         self.selectedDevices = [device.selected for device in self.parent.schematic.deviceList]
+        self.selectedAnnotations = [annotation['Selected'] for annotation in
+                                    SignalIntegrity.App.Project['Drawing.Schematic.Annotations']]
         self.SelectingMore()
 
     def MoveSelectedObjects(self,x,y):
@@ -226,7 +277,15 @@ class DrawingStateMachine(object):
                 vertexProject=wireProject['Vertices'][v]
                 if vertexProject['Selected']:
                     vertexProject['Coord']=(vertexProject['Coord'][0]+x,vertexProject['Coord'][1]+y)
+        movedAnnotation=False
+        for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']:
+            if annotation['Selected']:
+                ax,ay=annotation['Coord']
+                annotation['Coord']=(ax+x,ay+y)
+                movedAnnotation=True
         self.parent.DrawSchematic()
+        if movedAnnotation:
+            self.parent.parent.history.Event('move selections')
 
     def MoveDrawingOrigin(self,x,y):
         drawingPropertiesProject=SignalIntegrity.App.Project['Drawing.DrawingProperties']
@@ -254,6 +313,7 @@ class DrawingStateMachine(object):
             self.parent.schematic.Consolidate()
             self.UnselectAllDevices()
             self.UnselectAllWires()
+            self.UnselectAllAnnotations()
             Doer.inHelp = False
             self.parent.canvas.bind('<Button-1>',self.onMouseButton1_NoProject)
             self.parent.canvas.bind('<Shift-Button-1>',self.onShiftMouseButton1_NoProject)
@@ -288,6 +348,9 @@ class DrawingStateMachine(object):
             self.parent.parent.DeleteSelectedDoer.Activate(False)
             self.parent.parent.DuplicateSelectedDoer.Activate(False)
             self.parent.parent.CutSelectedDoer.Activate(False)
+            self.parent.parent.PasteAnnotationDoer.Activate(False)
+            self.parent.parent.AddTextAnnotationDoer.Activate(False)
+            self.parent.parent.AddImageAnnotationDoer.Activate(False)
             self.parent.parent.AddPartDoer.Activate(False)
             self.parent.parent.AddNetNameDoer.Activate(False)
             self.parent.parent.AddPortDoer.Activate(False)
@@ -377,6 +440,7 @@ class DrawingStateMachine(object):
             self.parent.schematic.Consolidate()
             self.UnselectAllDevices()
             self.UnselectAllWires()
+            self.UnselectAllAnnotations()
             Doer.inHelp = False
             self.parent.parent.config(cursor='left_ptr')
             self.parent.canvas.bind('<Button-1>',self.onMouseButton1_Nothing)
@@ -419,6 +483,9 @@ class DrawingStateMachine(object):
             self.parent.parent.DeleteSelectedDoer.Activate(False)
             self.parent.parent.DuplicateSelectedDoer.Activate(False)
             self.parent.parent.CutSelectedDoer.Activate(False)
+            self.parent.parent.PasteAnnotationDoer.Activate(True)
+            self.parent.parent.AddTextAnnotationDoer.Activate(True)
+            self.parent.parent.AddImageAnnotationDoer.Activate(True)
             self.parent.parent.AddPartDoer.Activate(True)
             self.parent.parent.AddNetNameDoer.Activate(True)
             self.parent.parent.AddPortDoer.Activate(True)
@@ -1086,6 +1153,7 @@ class DrawingStateMachine(object):
             self.state='Selecting'
             self.UnselectAllDevices()
             self.UnselectAllWires()
+            self.UnselectAllAnnotations()
             self.parent.canvas.bind('<Button-1>',self.onMouseButton1_Selecting)
             self.parent.canvas.bind('<Shift-Button-1>',self.onShiftMouseButton1_Selecting)
             self.parent.canvas.bind('<Shift-B1-Motion>',self.onShiftMouseButton1Motion_Selecting)
@@ -1143,6 +1211,7 @@ class DrawingStateMachine(object):
                     vertex=Vertex(vertexProject['Coord'],vertexProject['Selected'])
                     if vertex.IsIn(coord,self.parent.Button1Coord,coordAugmentor,self.parent.Button1Augmentor):
                         vertexProject['Selected']=True
+            self.SelectAnnotationsInRectangle(coord,coordAugmentor)
             self.parent.DrawSchematic()
             drawingPropertiesProject=SignalIntegrity.App.Project['Drawing.DrawingProperties']
             grid=self.parent.DisplayGrid()
@@ -1168,6 +1237,7 @@ class DrawingStateMachine(object):
                     vertex=Vertex(vertexProject['Coord'],vertexProject['Selected'])
                     if vertex.IsIn(coord,self.parent.Button1Coord,coordAugmentor,self.parent.Button1Augmentor):
                         vertexProject['Selected']=True
+            self.SelectAnnotationsInRectangle(coord,coordAugmentor)
             self.DispatchBasedOnSelections()
             self.Unlock()
     def onControlMouseButton1_Selecting(self,event):
@@ -1197,6 +1267,7 @@ class DrawingStateMachine(object):
                 for vertexProject in wireProject['Vertices']:
                     if Vertex(vertexProject['Coord'],vertexProject['Selected']).IsIn(coord,self.parent.Button1Coord,coordAugmentor,self.parent.Button1Augmentor):
                         vertexProject['Selected']=True
+            self.SelectAnnotationsInRectangle(coord,coordAugmentor)
             self.parent.DrawSchematic()
             drawingPropertiesProject=SignalIntegrity.App.Project['Drawing.DrawingProperties']
             grid=self.parent.DisplayGrid()
@@ -1221,6 +1292,7 @@ class DrawingStateMachine(object):
                 for vertexProject in wireProject['Vertices']:
                     if Vertex(vertexProject['Coord'],vertexProject['Selected']).IsIn(coord,self.parent.Button1Coord,coordAugmentor,self.parent.Button1Augmentor):
                         vertexProject['Selected']=True
+            self.SelectAnnotationsInRectangle(coord,coordAugmentor)
             self.DispatchBasedOnSelections()
             self.Unlock()
     def onMouseButton3Release_Selecting(self,event):
@@ -1248,6 +1320,9 @@ class DrawingStateMachine(object):
 
             self.parent.OriginalWireCoordinates = [[(self.parent.Button1Coord[0]-vertex['Coord'][0],
                                                      self.parent.Button1Coord[1]-vertex['Coord'][1]) for vertex in wire['Vertices']] for wire in SignalIntegrity.App.Project['Drawing.Schematic.Wires']]
+            self.parent.OriginalAnnotationCoordinates=[(self.parent.Button1Coord[0]-annotation['Coord'][0],
+                                                        self.parent.Button1Coord[1]-annotation['Coord'][1])
+                                                       for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']]
             self.parent.canvas.bind('<Button-1>',self.onMouseButton1_MultipleSelections)
             self.parent.canvas.bind('<Shift-Button-1>',self.onShiftMouseButton1_MultipleSelections)
             self.parent.canvas.bind('<Shift-B1-Motion>',self.onShiftMouseButton1Motion_MultipleSelections)
@@ -1291,6 +1366,9 @@ class DrawingStateMachine(object):
                                                          self.parent.Button1Coord[1]-vertexProject['Coord'][1]) 
                                                             for vertexProject in wireProject['Vertices']]
                                                                 for wireProject in SignalIntegrity.App.Project['Drawing.Schematic.Wires']]
+            self.parent.OriginalAnnotationCoordinates=[(self.parent.Button1Coord[0]-annotation['Coord'][0],
+                                                        self.parent.Button1Coord[1]-annotation['Coord'][1])
+                                                       for annotation in SignalIntegrity.App.Project['Drawing.Schematic.Annotations']]
             inSelection=False
             for device in self.parent.schematic.deviceList:
                 if device.IsAt(self.parent.Button1Coord,self.parent.Button1Augmentor,0.1) and device.selected:
@@ -1311,6 +1389,8 @@ class DrawingStateMachine(object):
                             break
                     if inSelection:
                         break
+            if not inSelection and self.AnnotationAt(self.parent.Button1Coord,self.parent.Button1Augmentor,True) is not None:
+                inSelection=not self.CircuitAtButton1()
 
             if not inSelection:
                 self.onMouseButton1TryToSelectSomething(event)
@@ -1358,6 +1438,10 @@ class DrawingStateMachine(object):
                     if vertexProject['Selected']:
                         vertexProject['Coord']=(coord[0]-self.parent.OriginalWireCoordinates[w][v][0],
                                                               coord[1]-self.parent.OriginalWireCoordinates[w][v][1])
+            for index,annotation in enumerate(SignalIntegrity.App.Project['Drawing.Schematic.Annotations']):
+                if annotation['Selected']:
+                    offset=self.parent.OriginalAnnotationCoordinates[index]
+                    annotation['Coord']=(coord[0]-offset[0],coord[1]-offset[1])
             self.parent.DrawSchematic()
             self.Unlock()
     def onMouseButton1Release_MultipleSelections(self,event):
@@ -1393,6 +1477,78 @@ class DrawingStateMachine(object):
         if not self.Locked():
             self.Nothing()
             self.Unlock()
+
+    def AnnotationSelected(self,force=False):
+        if self.state != 'AnnotationSelected' or force:
+            self.MultipleSelections(True)
+            self.state='AnnotationSelected'
+            self.parent.canvas.bind('<Button-1>',self.onMouseButton1_AnnotationSelected)
+            self.parent.canvas.bind('<B1-Motion>',self.onMouseButton1Motion_AnnotationSelected)
+            self.parent.canvas.bind('<ButtonRelease-1>',self.onMouseButton1Release_AnnotationSelected)
+            self.parent.canvas.bind('<Double-Button-1>',self.onMouseButton1Double_AnnotationSelected)
+            self.parent.canvas.bind('<Button-3>',self.onMouseButton3_AnnotationSelected)
+            self.parent.canvas.bind('<ButtonRelease-3>',self.onMouseButton3Release_AnnotationSelected)
+            self.parent.canvas.bind('<Shift-ButtonRelease-1>',self.onShiftMouseButton1Release_AnnotationSelected)
+            self.parent.parent.statusbar.set('Annotation Selected')
+            self.parent.DrawSchematic()
+
+    def onMouseButton1_AnnotationSelected(self,event):
+        annotation=self.parent.annotationSelected
+        self.SaveButton1Coordinates(event)
+        grid=self.parent.DisplayGrid()
+        props=SignalIntegrity.App.Project['Drawing.DrawingProperties']
+        x=(annotation['Coord'][0]+annotation['Width']+props['Originx'])*grid
+        y=(annotation['Coord'][1]+annotation['Height']+props['Originy'])*grid
+        self.resizingAnnotation=abs(event.x-x)<=8 and abs(event.y-y)<=8 and not self.CircuitAtButton1()
+        if self.resizingAnnotation:
+            self.resizeAspect=annotation['Height']/annotation['Width']
+        else:
+            self.onMouseButton1_MultipleSelections(event)
+
+    def onMouseButton1Motion_AnnotationSelected(self,event):
+        if not getattr(self,'resizingAnnotation',False):
+            self.onMouseButton1Motion_MultipleSelections(event)
+            return
+        if not self.Locked():
+            annotation=self.parent.annotationSelected
+            grid=self.parent.DisplayGrid()
+            props=SignalIntegrity.App.Project['Drawing.DrawingProperties']
+            width=max(1.0,event.x/grid-props['Originx']-annotation['Coord'][0])
+            annotation['Width']=width
+            if annotation['Kind']=='image':
+                annotation['Height']=width*self.resizeAspect
+            else:
+                from SignalIntegrity.App.SchematicAnnotation import FitText
+                FitText(annotation,self.parent.canvas,grid)
+            self.parent.DrawSchematic()
+            self.Unlock()
+
+    def onMouseButton1Release_AnnotationSelected(self,event):
+        self.resizingAnnotation=False
+        self.onMouseButton1Release_MultipleSelections(event)
+
+    def onMouseButton1Double_AnnotationSelected(self,event):
+        self.parent.EditSelectedAnnotation()
+
+    def onMouseButton3_AnnotationSelected(self,event):
+        if not self.Locked():
+            self.SaveButton2Coordinates(event)
+            if not self.SelectedThingIsAtButton2Coordinate():
+                self.Nothing()
+                self.onMouseButton3TryToSelectSomething(event)
+            self.Unlock()
+
+    def onMouseButton3Release_AnnotationSelected(self,event):
+        if not self.Locked():
+            self.SaveButton2Coordinates(event)
+            if self.SelectedThingIsAtButton2Coordinate():
+                self.parent.annotationTearOffMenu.entryconfigure(
+                    'Edit Text',state='normal' if self.parent.annotationSelected['Kind']=='text' else 'disabled')
+                self.parent.tk.call('tk_popup',self.parent.annotationTearOffMenu,event.x_root,event.y_root)
+            self.Unlock()
+
+    def onShiftMouseButton1Release_AnnotationSelected(self,event):
+        self.parent.DrawSchematic()
 
     def SelectingMore(self,force=False):
         if self.state != 'Selecting More' or force:
@@ -1461,6 +1617,7 @@ class DrawingStateMachine(object):
                     if vertex.IsIn(coord,self.parent.Button1Coord,coordAugmentor,self.parent.Button1Augmentor) or\
                      oldWireListProject[w]['Vertices'][v]['Selected']:
                         vertexProject['Selected']=True
+            self.SelectAnnotationsInRectangle(coord,coordAugmentor,self.selectedAnnotations)
             self.parent.DrawSchematic()
             drawingPropertiesProject=SignalIntegrity.App.Project['Drawing.DrawingProperties']
             grid=self.parent.DisplayGrid()
@@ -1492,6 +1649,7 @@ class DrawingStateMachine(object):
                     if vertex.IsIn(coord,self.parent.Button1Coord,coordAugmentor,self.parent.Button1Augmentor) or\
                      oldWireListProject[w]['Vertices'][v]['Selected']:
                         vertexProject['Selected']=True
+            self.SelectAnnotationsInRectangle(coord,coordAugmentor,self.selectedAnnotations)
             self.DispatchBasedOnSelections()
             self.Unlock()
     def onControlMouseButton1_SelectingMore(self,event):
@@ -1578,6 +1736,7 @@ class DrawingStateMachine(object):
                 self.parent.pendingPageImport=None
             self.UnselectAllDevices()
             self.UnselectAllWires()
+            self.UnselectAllAnnotations()
             self.SaveButton1Coordinates(event)
             for device in self.parent.devicesToDuplicate:
                 if device['partname'].GetValue() == 'Port':
@@ -1623,6 +1782,12 @@ class DrawingStateMachine(object):
                     vertexProject['Coord']=(vertexCoord[0]+self.parent.Button1Coord[0],vertexCoord[1]++self.parent.Button1Coord[1])
             schematicProject=SignalIntegrity.App.Project['Drawing.Schematic']
             schematicProject['Wires']=schematicProject['Wires']+self.parent.wiresToDuplicate
+            for annotation in self.parent.annotationsToDuplicate:
+                annotation=copy.deepcopy(annotation)
+                x,y=annotation['Coord']
+                annotation['Coord']=(x+self.parent.Button1Coord[0],y+self.parent.Button1Coord[1])
+                annotation['Selected']=True
+                schematicProject['Annotations'].append(annotation)
             self.parent.parent.history.Event('add multiple items')
             self.DispatchBasedOnSelections()
             self.Unlock()
@@ -1686,6 +1851,8 @@ class DrawingStateMachine(object):
             self.Selecting(True)
         elif self.state == 'Multiple Selections':
             self.MultipleSelections(True)
+        elif self.state == 'AnnotationSelected':
+            self.AnnotationSelected(True)
         elif self.state == 'Selecting More':
             self.SelectingMore(True)
         elif self.state == 'MultipleItemsOnClipboard':

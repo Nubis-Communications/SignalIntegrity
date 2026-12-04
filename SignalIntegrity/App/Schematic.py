@@ -215,6 +215,7 @@ class Schematic(CallBacker):
         self.deviceList = []
         if not SignalIntegrity.App.Project is None:
             SignalIntegrity.App.Project['Drawing.Schematic'].dict['Wires']=WireList()
+            SignalIntegrity.App.Project['Drawing.Schematic.Annotations']=[]
     def NewUniqueReferenceDesignator(self,defaultDesignator):
         if defaultDesignator != None and '?' in defaultDesignator:
             referenceDesignatorList=[]

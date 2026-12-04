@@ -25,6 +25,7 @@ import unittest
 
 from TestAdaptDecimate import *
 from TestArchive import *
+from TestAnnotationClipboard import TestAnnotationClipboard
 from TestBalun import *
 from TestBook import *
 from TestBookDevices import *
@@ -72,6 +73,7 @@ from TestPrbsSpecial import *
 from TestProbeOnOff import *
 from TestProbes import *
 from TestProjectFile.TestProjectFile import TestConfigurationFields
+from TestProjectFile.TestAnnotations import TestAnnotations
 from TestRefImp import *
 from TestRegressionFiles import *
 from TestResultsCache import *

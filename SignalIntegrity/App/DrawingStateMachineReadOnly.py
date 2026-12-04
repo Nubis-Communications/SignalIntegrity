@@ -53,6 +53,9 @@ class DrawingStateMachineReadOnly(DrawingStateMachine):
         app.DeleteSelectedDoer.Activate(False)
         app.DuplicateSelectedDoer.Activate(False)
         app.CutSelectedDoer.Activate(False)
+        app.PasteAnnotationDoer.Activate(False)
+        app.AddTextAnnotationDoer.Activate(False)
+        app.AddImageAnnotationDoer.Activate(False)
         app.AddPartDoer.Activate(False)
         app.AddNetNameDoer.Activate(False)
         app.AddPortDoer.Activate(False)
@@ -99,6 +102,7 @@ class DrawingStateMachineReadOnly(DrawingStateMachine):
             self.state='Nothing'
             self.UnselectAllDevices()
             self.UnselectAllWires()
+            self.UnselectAllAnnotations()
             Doer.inHelp = False
             self.parent.parent.config(cursor='left_ptr')
             for sequence in ['<Button-1>','<Shift-Button-1>','<Shift-B1-Motion>',
@@ -166,6 +170,8 @@ class DrawingStateMachineReadOnly(DrawingStateMachine):
     def DeviceSelected(self,force=False):
         self.Nothing(True)
     def WireSelected(self,force=False):
+        self.Nothing(True)
+    def AnnotationSelected(self,force=False):
         self.Nothing(True)
     def PartLoaded(self,force=False):
         self.Nothing(True)
