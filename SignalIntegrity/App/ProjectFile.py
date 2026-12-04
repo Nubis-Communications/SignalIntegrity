@@ -23,6 +23,7 @@ from SignalIntegrity.Lib.ToSI import ToSI,FromSI
 import SignalIntegrity.Lib as si
 
 import copy
+import logging
 import os
 
 #: (referencing project directory, absolute path) of files declared by equations via
@@ -75,6 +76,27 @@ class PartPropertyConfiguration(XMLConfiguration):
         else:
             return []
 
+    def OutputWaveformProcessorScriptXML(self,indent):
+        script=self['Value']
+        if not self['InProjectFile'] or not self.write or not isinstance(script,str) or not any(
+                character in script for character in '\r\n'):
+            return self.OutputXML(indent)
+        if any(not (character in '\t\n\r' or 0x20 <= ord(character) <= 0xd7ff or
+                    0xe000 <= ord(character) <= 0xfffd or 0x10000 <= ord(character) <= 0x10ffff)
+               for character in script):
+            raise ValueError('Waveform processor script contains a character that cannot be saved in XML')
+        # Split CDATA where necessary; XML character references preserve carriage returns.
+        text=script.replace(']]>',']]]]><![CDATA[>').replace('\r',']]>&#13;<![CDATA[')
+        lines=[indent+'<'+self.name+'>']
+        for key in sorted(self.dict):
+            if key == 'Value':
+                lines.extend((indent+ProjectFileBase.indent+
+                              '<Value xml:space="preserve"><![CDATA['+text+']]></Value>').split('\n'))
+            else:
+                lines.extend(self.dict[key].OutputXML(indent+ProjectFileBase.indent))
+        lines.append(indent+'</'+self.name+'>')
+        return lines
+
 class PartPinConfiguration(XMLConfiguration):
     def __init__(self):
         XMLConfiguration.__init__(self,'PartPin',write=False)
@@ -116,6 +138,25 @@ class DeviceConfiguration(XMLConfiguration):
             legacyNoise.name='Noise'
             legacyNoise.write=False
             self.SubDir(legacyNoise,makeOnRead=True)
+    def OutputXML(self,indent):
+        if not self.write or self['ClassName'] != 'DeviceWaveformProcessorVariable':
+            return XMLConfiguration.OutputXML(self,indent)
+        lines=[indent+'<'+self.name+'>']
+        for key in sorted(self.dict):
+            if key == 'PartProperties' and self['PartProperties']:
+                lines.append(indent+ProjectFileBase.indent+'<PartProperties>')
+                for partProperty in self['PartProperties']:
+                    propertyIndent=indent+2*ProjectFileBase.indent
+                    if partProperty['Keyword'] == 'script':
+                        lines.extend(partProperty.OutputWaveformProcessorScriptXML(propertyIndent))
+                    else:
+                        lines.extend(partProperty.OutputXML(propertyIndent))
+                lines.append(indent+ProjectFileBase.indent+'</PartProperties>')
+            else:
+                lines.extend(self.dict[key].OutputXML(indent+ProjectFileBase.indent))
+        lines.append(indent+'</'+self.name+'>')
+        return lines
+
     def Property(self,name):
         for part_property in self['PartProperties']:
             if part_property.dict['Keyword']['value'] == name:
@@ -650,6 +691,26 @@ class SchematicPageConfiguration(XMLConfiguration):
         from SignalIntegrity.App.Wire import WireList
         self['Drawing.Schematic'].dict['Wires']=WireList()
 
+class SavedResultsProperty(XMLPropertyDefaultString):
+    def __init__(self):
+        super().__init__('SavedResults','',writeDefault=False)
+
+    def OutputXML(self,indent):
+        if not self.value:
+            return []
+        return (indent+self.value).split('\n')
+
+    def InitFromXML(self,element):
+        if not len(element):
+            if element.text and element.text.strip():
+                logging.getLogger('SignalIntegrity.App.ResultPersistence').warning(
+                    'Discarding unsupported saved results format')
+            self.dict['value']=''
+        else:
+            from SignalIntegrity.App.ResultPersistence import FormatResultsXML
+            self.dict['value']=FormatResultsXML(element)
+        return self.UpdateValue()
+
 class ProjectFile(ProjectFileBase):
     def __init__(self):
         ProjectFileBase.__init__(self,'si')
@@ -658,7 +719,7 @@ class ProjectFile(ProjectFileBase):
         self.Add(XMLPropertyDefaultString('FirstPageName','Main',writeDefault=False))
         self.Add(XMLProperty('Pages',[],'array',arrayType=SchematicPageConfiguration()))
         self.Add(XMLPropertyDefaultBool('GeometryIncludesTabs',False,writeDefault=False))
-        self.Add(XMLPropertyDefaultString('SavedResults','',writeDefault=False))
+        self.Add(SavedResultsProperty())
         self.activePage=0
         self.SubDir(CalculationProperties())
         self.SubDir(PostProcessingConfiguration())

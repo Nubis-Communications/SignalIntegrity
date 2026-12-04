@@ -18,8 +18,11 @@
 # If not, see <https://www.gnu.org/licenses/>
 
 import base64
+import ast
 import io
-import json
+import logging
+import math
+import struct
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -40,10 +43,10 @@ from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
 
 
 def _encode(value):
-    if value is None or isinstance(value,(bool,int,float,str)):
-        return value
     if isinstance(value,np.generic):
         return _encode(value.item())
+    if value is None or isinstance(value,(bool,int,float,str)):
+        return value
     if isinstance(value,complex):
         return {'kind':'complex','real':value.real,'imag':value.imag}
     if isinstance(value,np.ndarray):
@@ -69,7 +72,8 @@ def _encode(value):
                 'data':_encode(list(value)),'inputs':value.Inputs}
     if isinstance(value,Waveform):
         td=value.td
-        return {'kind':'waveform','time':None if td is None else [td.H,td.K,td.Fs],
+        return {'kind':'waveform','time':None if td is None else
+                [_encode(td.H),_encode(td.K),_encode(td.Fs)],
                 'data':_encode(list(value))}
     if isinstance(value,SpectralDensity):
         return {'kind':'spectrum','frequencies':_encode(value.m_f),
@@ -162,23 +166,268 @@ def _decode(value):
     raise ValueError('Unknown saved result type: '+str(kind))
 
 
+_xmlNames={
+    'array':'Array','image':'Image','frequencies':'Frequencies',
+    'sparameters':'SParameters','transfer':'TransferMatrices','waveform':'Waveform',
+    'spectrum':'Spectrum','calibration':'Calibration','eye':'EyeDiagram',
+    'result':'Result','noise':'Noise','dict':'Dictionary','list':'List',
+    'tuple':'Tuple','complex':'Complex',
+}
+_xmlKinds={name:kind for kind,name in _xmlNames.items()}
+
+
+def _xmlText(value):
+    if any(not (c in '\t\n\r' or 0x20 <= ord(c) <= 0xd7ff or
+                0xe000 <= ord(c) <= 0xfffd or 0x10000 <= ord(c) <= 0x10ffff)
+           for c in value):
+        raise ValueError('Result text contains a character that cannot be saved in XML')
+    return value
+
+
+def _xmlFields(parent,items):
+    for key,value in items:
+        if isinstance(key,str):
+            field=ET.SubElement(parent,'Field',name=_xmlText(key))
+            _xmlValue(field,value)
+        else:
+            entry=ET.SubElement(parent,'Entry')
+            _xmlValue(ET.SubElement(entry,'Key'),key)
+            _xmlValue(ET.SubElement(entry,'Value'),value)
+
+
+def _xmlValue(parent,value):
+    if isinstance(value,np.generic):
+        value=value.item()
+    if parent.tag == 'Field':
+        if value is None:
+            parent.set('type','None')
+            return
+        if isinstance(value,(bool,int,float,str)):
+            name=('Boolean' if isinstance(value,bool) else
+                  'Integer' if isinstance(value,int) else
+                  'Float' if isinstance(value,float) else 'String')
+            parent.set('type',name)
+            parent.text=_xmlText(value) if isinstance(value,str) else repr(value)
+            return
+        if (isinstance(value,list) and len(value) <= 16 and
+                all(isinstance(item,(int,float)) and
+                    (not isinstance(item,float) or math.isfinite(item)) for item in value)):
+            parent.set('type','Values')
+            parent.text=repr(value)
+            return
+        if isinstance(value,dict) and value.get('kind') in ('list','tuple'):
+            packed=_xmlPacked(value['items'])
+            if packed is not None:
+                parent.set('type',value['kind'].capitalize()+packed[0])
+                parent.text=packed[1]
+                return
+    if value is None:
+        ET.SubElement(parent,'None')
+    elif isinstance(value,bool):
+        ET.SubElement(parent,'Boolean').text=str(value)
+    elif isinstance(value,int):
+        ET.SubElement(parent,'Integer').text=str(value)
+    elif isinstance(value,float):
+        ET.SubElement(parent,'Float').text=repr(value)
+    elif isinstance(value,str):
+        ET.SubElement(parent,'String').text=_xmlText(value)
+    elif isinstance(value,list):
+        node=ET.SubElement(parent,'Values')
+        for item in value:
+            _xmlValue(node,item)
+    else:
+        kind=value['kind']
+        node=ET.SubElement(parent,_xmlNames[kind])
+        if kind in ('result','noise'):
+            _xmlFields(node,value['items']['items'])
+        elif kind == 'dict':
+            _xmlFields(node,value['items'])
+        elif kind in ('list','tuple'):
+            items=value['items']
+            packed=_xmlPacked(items)
+            if packed is not None:
+                ET.SubElement(node,packed[0]).text=packed[1]
+            else:
+                for item in items:
+                    _xmlValue(node,item)
+        else:
+            for key,item in value.items():
+                if key == 'kind':
+                    continue
+                field=ET.SubElement(node,'Field',name=key)
+                if kind in ('array','image') and key == 'data':
+                    field.set('type','Binary')
+                    field.text=item
+                else:
+                    _xmlValue(field,item)
+
+
+def _xmlPacked(items):
+    if not items:
+        return None
+    if all(type(item) is float for item in items):
+        return 'Floats','['+', '.join(repr(item) for item in items)+']'
+    if all(type(item) is int for item in items):
+        return 'Integers','['+', '.join(str(item) for item in items)+']'
+    if all(isinstance(item,dict) and item.get('kind') == 'complex' for item in items):
+        return 'ComplexValues','['+', '.join(
+            '('+repr(item['real'])+','+repr(item['imag'])+')' for item in items)+']'
+    return None
+
+
+def _xmlFieldsValue(node):
+    items=[]
+    for child in node:
+        if child.tag == 'Field':
+            items.append((child.attrib['name'],_xmlChildValue(child)))
+        elif child.tag == 'Entry':
+            items.append((_xmlChildValue(child.find('Key')),_xmlChildValue(child.find('Value'))))
+        else:
+            raise ValueError('Unknown saved result field: '+child.tag)
+    return items
+
+
+def _xmlChildValue(node):
+    if node is not None and node.tag == 'Field' and 'type' in node.attrib:
+        if len(node):
+            raise ValueError('Saved scalar field contains child elements')
+        tag=node.attrib['type']
+        if tag == 'Values':
+            value=ast.literal_eval(node.text or '')
+            if not isinstance(value,list) or any(not isinstance(item,(int,float)) for item in value):
+                raise ValueError('Invalid saved result values')
+            return value
+        for kind in ('list','tuple'):
+            prefix=kind.capitalize()
+            if tag.startswith(prefix):
+                return {'kind':kind,'items':_xmlReadPacked(tag[len(prefix):],node.text)}
+        scalar=ET.Element(tag)
+        scalar.text=node.text
+        return _xmlReadValue(scalar)
+    if node is None or len(node) != 1:
+        raise ValueError('Expected one saved result value')
+    return _xmlReadValue(node[0])
+
+
+def _xmlReadPacked(tag,text):
+    text=(text or '').strip()
+    if not text.startswith('[') or not text.endswith(']'):
+        raise ValueError('Invalid saved result values')
+    text=text[1:-1].strip()
+    if tag == 'Floats':
+        return [float(value) for value in text.split(',')]
+    if tag == 'Integers':
+        return [int(value) for value in text.split(',')]
+    if tag == 'ComplexValues':
+        items=[]
+        for value in text.split():
+            real,imag=value.strip('(),').split(',')
+            items.append({'kind':'complex','real':float(real),'imag':float(imag)})
+        return items
+    raise ValueError('Unknown saved result values: '+tag)
+
+
+def _xmlReadValue(node):
+    tag=node.tag
+    if tag == 'None':
+        return None
+    if tag == 'Boolean':
+        if node.text not in ('True','False'):
+            raise ValueError('Invalid saved boolean: '+str(node.text))
+        return node.text == 'True'
+    if tag == 'Integer':
+        return int(node.text)
+    if tag == 'Float':
+        return float(node.text)
+    if tag == 'String':
+        return node.text or ''
+    if tag == 'Binary':
+        return ''.join((node.text or '').split())
+    if tag == 'Values':
+        return [_xmlReadValue(child) for child in node]
+    if tag not in _xmlKinds:
+        raise ValueError('Unknown saved result element: '+tag)
+    kind=_xmlKinds[tag]
+    if kind in ('result','noise'):
+        return {'kind':kind,'items':{'kind':'dict','items':_xmlFieldsValue(node)}}
+    if kind == 'dict':
+        return {'kind':kind,'items':_xmlFieldsValue(node)}
+    if kind in ('list','tuple'):
+        if len(node) == 1 and node[0].tag in ('Floats','Integers','ComplexValues'):
+            packed=node[0]
+            items=_xmlReadPacked(packed.tag,packed.text)
+        else:
+            items=[_xmlReadValue(child) for child in node]
+        return {'kind':kind,'items':items}
+    return dict([('kind',kind)]+_xmlFieldsValue(node))
+
+
+def FormatResultsXML(root):
+    """Format a SavedResults element using the project's tab indentation."""
+    def indent(node,level):
+        if len(node):
+            node.text='\n'+'\t'*(level+1)
+            for index,child in enumerate(node):
+                indent(child,level+1)
+                child.tail='\n'+'\t'*(level if index == len(node)-1 else level+1)
+        elif node.text and (node.tag in ('Floats','Integers','ComplexValues','Binary') or
+                node.attrib.get('type') in ('Binary','ListFloats','ListIntegers','ListComplexValues',
+                                            'TupleFloats','TupleIntegers','TupleComplexValues')):
+            if node.tag == 'Binary' or node.attrib.get('type') == 'Binary':
+                text=''.join(node.text.split())
+                lines=[text[index:index+76] for index in range(0,len(text),76)]
+            else:
+                values=node.text.split()
+                lines=[' '.join(values[index:index+8]) for index in range(0,len(values),8)]
+            node.text='\n'+'\n'.join('\t'*(level+1)+line for line in lines)+'\n'+'\t'*level
+    root.tail=None
+    indent(root,1)
+    return ET.tostring(root,encoding='unicode').replace('\r','&#13;')
+
+
 def EncodeResults(results):
-    """Encode results without executable object serialization."""
+    """Encode results as structured XML without executable object serialization."""
     entries=results if isinstance(results,list) else [results]
     if not entries or any(not isinstance(result,Result) or not result or 'type' not in result
                           for result in entries):
         raise ValueError('Expected one or more successful calculation results')
-    return json.dumps({'version':1,'results':_encode(results)},separators=(',',':'))
+    root=ET.Element('SavedResults')
+    ET.SubElement(root,'Version').text='1'
+    _xmlValue(root,_encode(results))
+    return FormatResultsXML(root)
 
 
 def DecodeResults(text):
     """Decode results previously returned by EncodeResults."""
-    document=json.loads(text)
-    if document['version'] != 1:
-        raise ValueError('Unsupported saved result version: '+str(document['version']))
-    results=_decode(document['results'])
+    root=ET.fromstring(text)
+    if root.tag != 'SavedResults' or len(root) != 2 or root[0].tag != 'Version':
+        raise ValueError('Invalid saved results')
+    if root[0].text != '1':
+        raise ValueError('Unsupported saved result version: '+str(root[0].text))
+    results=_decode(_xmlReadValue(root[1]))
     entries=results if isinstance(results,list) else [results]
     if not entries or any(not isinstance(result,Result) or not result or 'type' not in result
                           for result in entries):
         raise ValueError('Saved data does not contain calculation results')
     return results
+
+
+ResultReadErrors=(ValueError,TypeError,LookupError,AttributeError,ArithmeticError,
+                  EOFError,OSError,SyntaxError,struct.error)
+
+
+def DiscardProjectResults(project,error):
+    logging.getLogger(__name__).warning('Discarding unreadable saved results: %s',error)
+    project['SavedResults']=''
+
+
+def LoadProjectResults(project):
+    """Load saved results, discarding data that cannot be decoded."""
+    text=project['SavedResults']
+    if not text:
+        return None
+    try:
+        return DecodeResults(text)
+    except ResultReadErrors as error:
+        DiscardProjectResults(project,error)
+        return None

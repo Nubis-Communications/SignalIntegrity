@@ -252,8 +252,8 @@ class SignalIntegrityAppHeadless(object):
         text=SignalIntegrity.App.Project['SavedResults']
         if not text or self.savedResultsStale:
             return None
-        from SignalIntegrity.App.ResultPersistence import DecodeResults
-        return DecodeResults(text)
+        from SignalIntegrity.App.ResultPersistence import LoadProjectResults
+        return LoadProjectResults(SignalIntegrity.App.Project)
 
     def SaveProjectToFile(self,filename,saveResults=False,results=None):
         """Save the project, optionally including retained calculation results.

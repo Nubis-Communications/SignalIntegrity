@@ -703,10 +703,12 @@ class SignalIntegrityApp(tk.Frame):
                 self.saveBlockedByArgs=self.readOnly and bool(self.openArgs)
                 savedResults=SignalIntegrity.App.Project['SavedResults']
                 if savedResults and not self.argsChangedProject:
-                    from SignalIntegrity.App.ResultPersistence import DecodeResults
-                    savedResults=DecodeResults(savedResults)
+                    from SignalIntegrity.App.ResultPersistence import LoadProjectResults
+                    savedResults=LoadProjectResults(SignalIntegrity.App.Project)
                     if isinstance(savedResults,Result):
                         savedResults=[savedResults]
+                    elif savedResults is None:
+                        savedResults=[]
                 else:
                     savedResults=[]
                 if not preserveResults:
@@ -718,7 +720,16 @@ class SignalIntegrityApp(tk.Frame):
                                     project['FirstPageName']!='Main')
                 self.Drawing.InitFromProject(addTabHeight=legacyGeometry)
                 if not preserveResults:
-                    self.resultsDock.SetResults(savedResults)
+                    if savedResults:
+                        from SignalIntegrity.App.ResultPersistence import ResultReadErrors,DiscardProjectResults
+                        try:
+                            self.resultsDock.SetResults(savedResults)
+                        except ResultReadErrors as error:
+                            DiscardProjectResults(project,error)
+                            self.resultsDock.Clear()
+                            savedResults=[]
+                    else:
+                        self.resultsDock.SetResults([])
                     if savedResults and not self.resultsDock.expanded:
                         self.resultsDock.Toggle()
             self.AnotherFileOpened(self.fileparts.FullFilePathExtension('.si'))

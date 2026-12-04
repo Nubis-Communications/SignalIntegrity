@@ -297,7 +297,8 @@
 						<PartProperty>
 							<Keyword>script</Keyword>
 							<KeywordVisible>True</KeywordVisible>
-							<Value>raise FileNotFoundError('fake_file.py')&#10;</Value>
+							<Value xml:space="preserve"><![CDATA[raise FileNotFoundError('fake_file.py')
+]]></Value>
 							<Visible>False</Visible>
 						</PartProperty>
 						<PartProperty>

@@ -37,6 +37,182 @@ class TestSchematicPageLookups(unittest.TestCase):
         SignalIntegrity.App.Project=self.project
         self.project['Pages']=[SchematicPageConfiguration()]
 
+    def test_saved_results_are_structured_xml_and_round_trip(self):
+        import xml.etree.ElementTree as ET
+        import numpy as np
+        from PIL import Image
+        from SignalIntegrity.App.ProjectFile import ProjectFile
+        from SignalIntegrity.App.ProjectFileBase import ProjectFileBase
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.App.ResultPersistence import EncodeResults,DecodeResults
+        from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
+        from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+
+        samples=[float(index)/10 for index in range(20)]
+        waveform=Waveform(TimeDescriptor(0.,len(samples),1e9),samples)
+        metadata={'text':'<&> "quoted"\nsecond line\rthird line',42:(1,2),
+                  'complex':[1+2j,complex(float('inf'),float('-inf'))],
+                  'nonfinite':[float('nan'),float('inf'),float('-inf')],
+                  'integers':[1,2,3], 'float tuple':(0.25,1.5),
+                  'numpy scalars':[np.float64(0.1909),np.int64(3),np.complex128(1+2j)],
+                  'array':np.array([[1.,2.],[3.,4.]]),
+                  'image':Image.new('RGB',(2,1),(10,20,30)), 'empty':'',
+                  'values':[None,True,False,0,1.5]}
+        result=Result('simulation',{'output waveforms':[waveform],
+                                    'output waveform labels':['Vout'],'metadata':metadata})
+        self.project['SavedResults']=EncodeResults(result)
+        with tempfile.TemporaryDirectory() as directory:
+            filename=os.path.join(directory,'results.si')
+            ProjectFileBase.Write(self.project,filename)
+            with open(filename,encoding='utf-8') as projectFile:
+                text=projectFile.read()
+            root=ET.fromstring(text)
+            saved=root.find('SavedResults')
+            self.assertIsNotNone(saved.find('Result'))
+            samplesField=saved.find(".//Waveform/Field[@name='data']")
+            self.assertEqual(samplesField.get('type'),'ListFloats')
+            self.assertIn('[0.0, 0.1, 0.2',samplesField.text)
+            self.assertIn('\n',samplesField.text)
+            reopened=ProjectFile().Read(filename)
+            self.assertFalse(reopened.CheckFileChanged(filename))
+            restored=DecodeResults(reopened['SavedResults'])
+            self.assertEqual(restored['output waveforms'][0],waveform)
+            self.assertEqual(restored['metadata']['text'],metadata['text'])
+            self.assertEqual(restored['metadata'][42],(1,2))
+            self.assertEqual(restored['metadata']['complex'],metadata['complex'])
+            self.assertTrue(math.isnan(restored['metadata']['nonfinite'][0]))
+            self.assertEqual(restored['metadata']['nonfinite'][1:],metadata['nonfinite'][1:])
+            self.assertEqual(restored['metadata']['integers'],metadata['integers'])
+            self.assertEqual(restored['metadata']['float tuple'],metadata['float tuple'])
+            self.assertEqual(restored['metadata']['numpy scalars'],metadata['numpy scalars'])
+            self.assertEqual(restored['metadata']['values'],metadata['values'])
+            self.assertEqual(restored['metadata']['empty'],'')
+            np.testing.assert_array_equal(restored['metadata']['array'],metadata['array'])
+            np.testing.assert_array_equal(restored['metadata']['image'],metadata['image'])
+            self.assertEqual(len(DecodeResults(EncodeResults([result,result]))),2)
+        with self.assertRaises(ValueError):
+            EncodeResults(Result('simulation',{'text':'invalid\x00character'}))
+
+    def test_old_json_saved_results_are_discarded(self):
+        from SignalIntegrity.App.ProjectFile import ProjectFile
+        with self.assertLogs('SignalIntegrity.App.ResultPersistence',level='WARNING'):
+            project=ProjectFile().FromText(
+                '<Project><FirstPageName>Custom</FirstPageName>'
+                '<SavedResults>{&quot;version&quot;:1}</SavedResults></Project>')
+        self.assertEqual(project['FirstPageName'],'Custom')
+        self.assertEqual(project['SavedResults'],'')
+        self.assertNotIn('<SavedResults>', ''.join(project.LinesToWrite()))
+
+    def test_headless_discards_unreadable_saved_results(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ResultPersistence import DecodeResults
+        payloads=[
+            '<SavedResults><Version>2</Version><Result /></SavedResults>',
+            '<SavedResults><Version>1</Version><FutureResult /></SavedResults>',
+            '<SavedResults><Version>1</Version><Result>'
+            '<Field name="type" type="Float">not-a-number</Field></Result></SavedResults>',
+            '<SavedResults><Version>1</Version><Result><Field name="type" type="String">simulation</Field>'
+            '<Field name="image"><Image><Field name="data" type="Binary">invalid!</Field>'
+            '</Image></Field></Result></SavedResults>',
+        ]
+        cwd=os.getcwd()
+        self.addCleanup(os.chdir,cwd)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                original=''.join(self.project.LinesToWrite())
+                for index,payload in enumerate(payloads):
+                    with self.subTest(payload=index):
+                        filename=os.path.join(directory,'unreadable-'+str(index)+'.si')
+                        with open(filename,'w',encoding='utf-8') as projectFile:
+                            projectFile.write(original.replace('</Project>',payload+'\n</Project>'))
+                        self.assertTrue(self.app.OpenProjectFile(filename))
+                        with self.assertRaises((ValueError,TypeError)):
+                            DecodeResults(SignalIntegrity.App.Project['SavedResults'])
+                        with self.assertLogs('SignalIntegrity.App.ResultPersistence',level='WARNING'):
+                            self.assertIsNone(self.app.GetSavedResults())
+                        self.assertEqual(SignalIntegrity.App.Project['SavedResults'],'')
+                        self.assertIsNone(self.app.GetSavedResults())
+                        with self.assertRaises(ValueError):
+                            self.app.SaveProjectToFile(filename,saveResults=True)
+            finally:
+                os.chdir(cwd)
+
+    def test_waveform_processor_scripts_use_readable_xml_and_read_legacy(self):
+        import xml.etree.ElementTree as ET
+        from SignalIntegrity.App.Device import DeviceWaveformProcessorVariable
+        from SignalIntegrity.App.ProjectFile import DeviceConfiguration,ProjectFile
+        from SignalIntegrity.App.ProjectFileBase import ProjectFileBase
+
+        script="# processor <input> & output\r\nif True:\r\n\ttext = ']]>'\n\tanswer = text  "
+        processor=DeviceWaveformProcessorVariable()
+        processor['script']['Value']=script
+        self.project.WritePageDevices(self.project.PageDrawings()[0],[processor])
+        text=''.join(self.project.LinesToWrite())
+        self.assertIn('<Value xml:space="preserve"><![CDATA[# processor <input> & output',text)
+        self.assertIn('\n\ttext = ',text)
+        self.assertIn(']]]]><![CDATA[>',text)
+        self.assertNotIn('&#10;',text)
+        parsed=ProjectFile().FromText(text)
+        part=parsed['Drawing.Schematic.Devices'][0].Property('script')
+        self.assertEqual(part['Value'],script)
+        context={}
+        exec(part['Value'],context)
+        self.assertEqual(context['answer'],']]>')
+
+        start=text.index('<Value xml:space="preserve"><![CDATA[')
+        end=text.index(']]></Value>',start)+len(']]></Value>')
+        legacy=text[:start]+'<Value>'+ET._escape_attrib(script)+'</Value>'+text[end:]
+        self.assertIn('&#10;',legacy)
+        parsed=ProjectFile().FromText(legacy)
+        self.assertEqual(parsed['Drawing.Schematic.Devices'][0].Property('script')['Value'],script)
+        self.assertIn('<Value xml:space="preserve"><![CDATA[',''.join(parsed.LinesToWrite()))
+
+        other=DeviceConfiguration()
+        other['ClassName']='DeviceVoltageScriptedSource'
+        other['PartProperties']=[processor['script']]
+        self.assertIn('&#10;','\n'.join(other.OutputXML('\t')))
+
+        cwd=os.getcwd()
+        self.addCleanup(os.chdir,cwd)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                filename=os.path.join(directory,'processor.si')
+                ProjectFileBase.Write(self.project,filename)
+                self.assertFalse(ProjectFile().Read(filename).CheckFileChanged(filename))
+                self.assertTrue(self.app.OpenProjectFile(filename))
+                restored=next(device for device in self.app.Drawing.schematic.deviceList
+                              if isinstance(device,DeviceWaveformProcessorVariable))
+                self.assertEqual(restored['script']['Value'],script)
+                self.app.SaveProjectToFile(filename)
+                self.assertTrue(self.app.OpenProjectFile(filename))
+                restored=next(device for device in self.app.Drawing.schematic.deviceList
+                              if isinstance(device,DeviceWaveformProcessorVariable))
+                self.assertEqual(restored['script']['Value'],script)
+            finally:
+                os.chdir(cwd)
+
+    def test_waveform_processor_script_line_boundaries(self):
+        from SignalIntegrity.App.Device import DeviceWaveformProcessorVariable
+        from SignalIntegrity.App.ProjectFile import ProjectFile
+        processor=DeviceWaveformProcessorVariable()
+        for script in ('\n\n  indented\n\n','output_waveform_1 = input_waveform_1\n',
+                       'output_waveform_1 = input_waveform_1'):
+            with self.subTest(script=script):
+                processor['script']['Value']=script
+                self.project.WritePageDevices(self.project.PageDrawings()[0],[processor])
+                text=''.join(self.project.LinesToWrite())
+                reopened=ProjectFile().FromText(text)
+                self.assertEqual(reopened['Drawing.Schematic.Devices'][0].Property('script')['Value'],script)
+                self.assertEqual('<![CDATA[' in text,'\n' in script)
+
+    def test_waveform_processor_script_rejects_invalid_xml_characters(self):
+        from SignalIntegrity.App.Device import DeviceWaveformProcessorVariable
+        processor=DeviceWaveformProcessorVariable()
+        processor['script']['Value']='first line\ninvalid\x00character'
+        self.project.WritePageDevices(self.project.PageDrawings()[0],[processor])
+        with self.assertRaises(ValueError):
+            self.project.LinesToWrite()
+
     def resistor(self,name):
         import copy
         from SignalIntegrity.App.Device import DeviceList,DeviceResistor

@@ -128,6 +128,38 @@ class TestSchematicPages(unittest.TestCase):
              patch('tkinter.simpledialog.askstring',return_value='Imported'):
             self.app.onAddSchematicPageFromProject()
 
+    def test_project_opens_when_saved_results_cannot_be_read(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.App.ResultPersistence import EncodeResults
+
+        payloads=[
+            '<SavedResults><Version>2</Version><Result /></SavedResults>',
+            '<SavedResults><Version>1</Version><FutureResult /></SavedResults>',
+            '<SavedResults><Version>1</Version><Result>'
+            '<Field name="type" type="Float">not-a-number</Field></Result></SavedResults>',
+            '<SavedResults><Version>1</Version><Result><Field name="type" type="String">simulation</Field>'
+            '<Field name="image"><Image><Field name="data" type="Binary">invalid!</Field>'
+            '</Image></Field></Result></SavedResults>',
+            EncodeResults(Result('simulation',{'noise':{'unexpected':'data'}})),
+        ]
+        original=Path(self.target).read_text(encoding='utf-8')
+        for index,payload in enumerate(payloads):
+            with self.subTest(payload=index):
+                filename=self.targetDir/('unreadable-results-'+str(index)+'.si')
+                filename.write_text(original.replace('</Project>',payload+'\n</Project>'),encoding='utf-8')
+                self.app.InstallResults([Result('s-parameters',{})])
+                with self.assertLogs('SignalIntegrity.App.ResultPersistence',level='WARNING') as log, \
+                     patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
+                    self.app.OpenProjectFile(str(filename),showError=True,readOnly=False)
+                self.assertIn('Discarding unreadable saved results',log.output[0])
+                error.assert_not_called()
+                self.assertEqual(self.app.fileparts.filename,filename.stem)
+                self.assertEqual(SignalIntegrity.App.Project['SavedResults'],'')
+                self.assertEqual(self.app.resultsDock.results,[])
+                self.assertTrue(any(device['ref'] is not None and device['ref'].GetValue() == 'R1'
+                                    for device in self.app.Drawing.schematic.CircuitDevices()))
+
     def selectResultAboveSchematic(self,item):
         dock=self.app.resultsDock
         action=dock.actions[item]

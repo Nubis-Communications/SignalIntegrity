@@ -297,7 +297,48 @@
 						<PartProperty>
 							<Keyword>script</Keyword>
 							<KeywordVisible>True</KeywordVisible>
-							<Value>&quot;&quot;&quot;&#10;scaledown_nonlin.py&#10;&quot;&quot;&quot;&#10;&#10;# Copyright (c) 2018 Teledyne LeCroy, Inc.&#10;# All rights reserved worldwide.&#10;#&#10;# This file is part of SignalIntegrity.&#10;#&#10;# SignalIntegrity is free software: You can redistribute it and/or modify it under the terms&#10;# of the GNU General Public License as published by the Free Software Foundation, either&#10;# version 3 of the License, or any later version.&#10;#&#10;# This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;&#10;# without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.&#10;# See the GNU General Public License for more details.&#10;#&#10;# You should have received a copy of the GNU General Public License along with this program.&#10;# If not, see &lt;https://www.gnu.org/licenses/&gt;&#10;# &#10;from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform&#10;&#10;#Code which will be run by a dependent voltage source to perform voltage transformation&#10;#This transform processes its first input waveform.&#10;# inpputs: inputWaveforms - dictionary containing Waveform to utilize&#10;# outputs: outputWaveform - set to transformed Waveform&#10;&#10;#Check if scale variable initialized (passed in)&#10;try:&#10;    print(f&quot;Scale factor: {scale}&quot;)&#10;except NameError:&#10;    print('Scale not passed in!')&#10;    scale = 2&#10;print('SCALE DOWN')&#10;inputWaveform = input_waveform_1&#10;output_waveform_1 = inputWaveform/scale&#10;&#10;&#10;&#10;&#10;&#10;</Value>
+							<Value xml:space="preserve"><![CDATA["""
+scaledown_nonlin.py
+"""
+
+# Copyright (c) 2018 Teledyne LeCroy, Inc.
+# All rights reserved worldwide.
+#
+# This file is part of SignalIntegrity.
+#
+# SignalIntegrity is free software: You can redistribute it and/or modify it under the terms
+# of the GNU General Public License as published by the Free Software Foundation, either
+# version 3 of the License, or any later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+# without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along with this program.
+# If not, see <https://www.gnu.org/licenses/>
+# 
+from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+
+#Code which will be run by a dependent voltage source to perform voltage transformation
+#This transform processes its first input waveform.
+# inpputs: inputWaveforms - dictionary containing Waveform to utilize
+# outputs: outputWaveform - set to transformed Waveform
+
+#Check if scale variable initialized (passed in)
+try:
+    print(f"Scale factor: {scale}")
+except NameError:
+    print('Scale not passed in!')
+    scale = 2
+print('SCALE DOWN')
+inputWaveform = input_waveform_1
+output_waveform_1 = inputWaveform/scale
+
+
+
+
+
+]]></Value>
 							<Visible>False</Visible>
 						</PartProperty>
 						<PartProperty>
