@@ -606,6 +606,56 @@ class TestSchematicPages(unittest.TestCase):
                 self.assertTrue(dock.windows[-1].title().startswith('Transfer Parameters'))
                 dock.Clear()
 
+    def test_transfer_parameter_plots_honor_preferences_and_align(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.FrequencyDomain.TransferMatrices import TransferMatrices
+
+        result=Result('simulation',{'source names':['input'],
+            'output waveform labels':['output'],
+            'transfer matrices':TransferMatrices([0.,1.],[[[0.]],[[1.]]])})
+        dock=self.app.resultsDock
+        window=dock.ShowTransfer(result)
+        self.app.root.update()
+
+        self.assertEqual(len(dock.windows),1)
+        self.assertTrue(window.title().startswith('Transfer Parameters'))
+        self.assertIs(window.plotControlsFrame.master,
+                      window.topRightCanvas.get_tk_widget().master)
+        self.assertLess(window.topRightToolbar.winfo_y(),window.plotControlsFrame.winfo_y())
+        canvases=[window.topLeftCanvas.get_tk_widget(),window.topRightCanvas.get_tk_widget(),
+                  window.bottomLeftCanvas.get_tk_widget(),window.bottomRightCanvas.get_tk_widget()]
+        self.assertEqual(len({canvas.winfo_width() for canvas in canvases}),1)
+        heights=[canvas.winfo_height() for canvas in canvases]
+        self.assertLessEqual(max(heights)-min(heights),1)
+        expectedSize=(SignalIntegrity.App.Preferences['Appearance.PlotWidth'],
+                      SignalIntegrity.App.Preferences['Appearance.PlotHeight'])
+        for figure in (window.topLeftFigure,window.topRightFigure,
+                       window.bottomLeftFigure,window.bottomRightFigure):
+            for actual,expected in zip(figure.get_size_inches(),expectedSize):
+                self.assertAlmostEqual(actual,expected,delta=0.01)
+
+        initialWindowSize=(window.winfo_width(),window.winfo_height())
+        initialCanvasSize=(canvases[0].winfo_width(),canvases[0].winfo_height())
+        window.geometry('%dx%d' % (initialWindowSize[0]-120,initialWindowSize[1]-120))
+        self.app.root.update()
+        resizedCanvasSizes=[(canvas.winfo_width(),canvas.winfo_height()) for canvas in canvases]
+        self.assertEqual(len({size[0] for size in resizedCanvasSizes}),1)
+        self.assertLessEqual(max(size[1] for size in resizedCanvasSizes)-
+                             min(size[1] for size in resizedCanvasSizes),1)
+        self.assertLess(resizedCanvasSizes[0][0],initialCanvasSize[0])
+        self.assertLess(resizedCanvasSizes[0][1],initialCanvasSize[1])
+
+        window.geometry('%dx%d' % (initialWindowSize[0]+120,initialWindowSize[1]+120))
+        self.app.root.update()
+        expandedCanvasSizes=[(canvas.winfo_width(),canvas.winfo_height()) for canvas in canvases]
+        self.assertEqual(len({size[0] for size in expandedCanvasSizes}),1)
+        self.assertLessEqual(max(size[1] for size in expandedCanvasSizes)-
+                             min(size[1] for size in expandedCanvasSizes),1)
+        self.assertGreater(expandedCanvasSizes[0][0],initialCanvasSize[0])
+        self.assertGreater(expandedCanvasSizes[0][1],initialCanvasSize[1])
+        dock.Clear()
+
     def test_single_docked_waveform_preserves_combined_plot_color(self):
         import matplotlib
         from cycler import cycler
@@ -1303,7 +1353,7 @@ class TestSchematicPages(unittest.TestCase):
             self.app.onSimulate()
             self.app.root.update()
             self.assertTrue(dock.expanded)
-            self.assertEqual(int(dock.cget('width')),260)
+            self.assertEqual(int(dock.cget('width')),round(260*dock.DisplayScale()))
             self.assertFalse(dock.winfo_ismapped())
             self.assertFalse(self.app.showResultsDock.get())
             dock.SetWidth(375)
@@ -1312,7 +1362,7 @@ class TestSchematicPages(unittest.TestCase):
             dock.SetWidth(64)
             self.app.onSimulate()
             self.assertTrue(dock.expanded)
-            self.assertEqual(int(dock.cget('width')),260)
+            self.assertEqual(int(dock.cget('width')),round(260*dock.DisplayScale()))
 
     def test_calibration_result_round_trip(self):
         from SignalIntegrity.App.Result import Result

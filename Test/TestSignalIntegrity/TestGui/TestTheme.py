@@ -603,6 +603,32 @@ class TestTheme(unittest.TestCase):
             dock.destroy()
             self.root.tk.call('tk','scaling',originalScaling)
 
+    def test_results_dock_width_tracks_tk_display_scale(self):
+        from types import SimpleNamespace
+        from SignalIntegrity.App.ResultsDock import ResultsDock
+
+        originalScaling=self.root.tk.call('tk','scaling')
+        self.root.displayScale=1.0
+        try:
+            for scale in (1,2):
+                with self.subTest(scale=scale):
+                    self.root.tk.call('tk','scaling',scale*96.0/72.0)
+                    dock=ResultsDock(self.root)
+                    try:
+                        displayScale=dock.DisplayScale()
+                        self.assertEqual(int(dock.cget('width')),round(64*displayScale))
+                        dock.Toggle()
+                        self.assertEqual(int(dock.cget('width')),round(260*displayScale))
+                        dock.StartResize(SimpleNamespace(x_root=0))
+                        dock.Resize(SimpleNamespace(x_root=-10000))
+                        self.assertEqual(int(dock.cget('width')),round(600*displayScale))
+                        dock.Resize(SimpleNamespace(x_root=10000))
+                        self.assertEqual(int(dock.cget('width')),round(64*displayScale))
+                    finally:
+                        dock.destroy()
+        finally:
+            self.root.tk.call('tk','scaling',originalScaling)
+
     def test_toolbar_icons_follow_custom_foreground_disabled_state_and_scaling(self):
         self.apply('Dark')
         toolbar = ToolBarElement(self.root, iconfile='document-new-3.gif')

@@ -43,6 +43,8 @@ class ResultsDock(ttk.Frame):
         ttk.Frame.__init__(self,parent,padding=(2,6),width=64)
         self.pack_propagate(False)
         self.app=parent
+        displayScale=self.DisplayScale()
+        self.configure(width=round(64*displayScale))
         self.results=[]
         self.windows=[]
         self.eyeWindows={}
@@ -53,7 +55,7 @@ class ResultsDock(ttk.Frame):
         self.actions={}
         self.itemIcons={}
         self.expanded=False
-        self.resizeHandle=tk.Frame(self,width=5,cursor='sb_h_double_arrow')
+        self.resizeHandle=tk.Frame(self,width=round(5*displayScale),cursor='sb_h_double_arrow')
         self.resizeHandle.pack(side=tk.LEFT,fill=tk.Y)
         self.resizeHandle.bind('<ButtonPress-1>',self.StartResize)
         self.resizeHandle.bind('<B1-Motion>',self.Resize)
@@ -88,14 +90,18 @@ class ResultsDock(ttk.Frame):
         self.UpdateIcons()
 
     def UpdateTreeStyle(self,event=None):
-        displayScale=max(1.0,float(self.tk.call('tk','scaling'))/(96.0/72.0))
+        displayScale=self.DisplayScale()
         self.treeStyle.configure('ResultsDock.Treeview',font=self.treeFont,
                                  rowheight=self.treeFont.metrics('linespace')+round(4*displayScale))
+
+    def DisplayScale(self):
+        return max(1.0,float(self.tk.call('tk','scaling'))/(96.0/72.0),
+                   float(getattr(self.app,'displayScale',1.0)))
 
     def UpdateIcons(self):
         foreground=ttk.Style(self).lookup('Treeview','foreground') or 'black'
         color=tuple(component//257 for component in self.winfo_rgb(foreground))
-        size=round(16*self.app.displayScale)
+        size=round(16*self.DisplayScale())
         self.icons={name:ImageTk.PhotoImage(RenderToolbarIcon(icon,color,size),master=self)
                     for name,icon in (('waveform','waveform'),('sampled-waveform','sampled-waveform'),
                                       ('transfer','sp-view'),('eye','eye'),('noise','sigma'),
@@ -105,17 +111,20 @@ class ResultsDock(ttk.Frame):
             self.tree.item(item,image=self.icons[icon])
 
     def Toggle(self):
-        self.SetWidth(64 if self.expanded else 260)
+        scale=self.DisplayScale()
+        self.SetWidth(round((64 if self.expanded else 260)*scale))
 
     def StartResize(self,event):
         self.resizeStart=(event.x_root,self.winfo_width())
 
     def Resize(self,event):
-        self.SetWidth(max(64,min(600,self.resizeStart[1]+self.resizeStart[0]-event.x_root)))
+        scale=self.DisplayScale()
+        self.SetWidth(max(round(64*scale),
+                          min(round(600*scale),self.resizeStart[1]+self.resizeStart[0]-event.x_root)))
 
     def SetWidth(self,width):
         self.configure(width=width)
-        self.expanded=width > 64
+        self.expanded=width > round(64*self.DisplayScale())
         self.toggle.configure(text='<' if self.expanded else '>')
         if self.expanded:
             self.scroll.pack(side=tk.RIGHT,fill=tk.Y,before=self.tree)
