@@ -1100,6 +1100,25 @@ class TestSchematicPages(unittest.TestCase):
             dock.CancelCascade()
             window.destroy()
 
+    def test_cascade_wraps_when_result_windows_exceed_screen(self):
+        dock=self.app.resultsDock
+        self.app.root.geometry('+200+200')
+        windows=[dock.Track(tk.Toplevel(self.app.root)) for _ in range(2)]
+        self.app.root.update()
+        try:
+            with patch.object(windows[0],'winfo_screenwidth',return_value=windows[0].winfo_reqwidth()+60), \
+                 patch.object(windows[0],'winfo_screenheight',return_value=windows[0].winfo_reqheight()+60), \
+                 patch.object(windows[1],'winfo_screenwidth',return_value=windows[1].winfo_reqwidth()+60), \
+                 patch.object(windows[1],'winfo_screenheight',return_value=windows[1].winfo_reqheight()+60):
+                dock.Cascade(windows)
+                self.app.root.update()
+                self.assertEqual([(window.winfo_x(),window.winfo_y()) for window in windows],
+                                 [(30,30),(0,0)])
+        finally:
+            dock.CancelCascade()
+            for window in windows:
+                window.destroy()
+
     def test_virtual_probe_results_dock_round_trip(self):
         import numpy as np
         import SignalIntegrity.App
@@ -1157,14 +1176,26 @@ class TestSchematicPages(unittest.TestCase):
         self.app.resultsDock.UndockAll()
         self.assertEqual(len(self.app.resultsDock.windows),len(labels))
         self.assertTrue(all(window.winfo_exists() for window in self.app.resultsDock.windows))
+        left,top=self.app.root.winfo_rootx(),self.app.root.winfo_rooty()
+        expected=[]
+        for index,window in enumerate(self.app.resultsDock.windows):
+            offset=30*(index+1)
+            width,height=window.winfo_reqwidth(),window.winfo_reqheight()
+            screenWidth,screenHeight=window.winfo_screenwidth(),window.winfo_screenheight()
+            x=left+offset
+            y=top+offset
+            if x+width > screenWidth:
+                x=offset%max(30,screenWidth-width)
+            if y+height > screenHeight:
+                y=offset%max(30,screenHeight-height)
+            expected.append((x,y))
         for _ in range(25):
             self.app.root.after(100,self.app.root.quit)
             self.app.root.mainloop()
             positions=[(window.winfo_x(),window.winfo_y()) for window in self.app.resultsDock.windows]
-            if len(set(positions)) == len(positions) and sorted(positions)==positions:
+            if positions==expected:
                 break
-        self.assertEqual(len(set(positions)),len(positions))
-        self.assertEqual(sorted(positions),positions)
+        self.assertEqual(positions,expected)
         stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
         waveform=self.app.resultsDock.windows[0]
         self.assertGreater(stack.index(str(waveform)),stack.index(str(self.app.root)))
