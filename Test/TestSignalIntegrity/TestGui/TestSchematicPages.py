@@ -1244,9 +1244,11 @@ class TestSchematicPages(unittest.TestCase):
                 canvas=self.app.Drawing.canvas
                 originalCanvasTags=canvas.bindtags()
                 originalTabTags=self.app.pageTabs.bindtags()
+                originalProjectTabTags=self.app.projectTabs.bindtags()
                 inputEvents=[]
                 canvas.bind('<<CalculationInputProbe>>',lambda event:inputEvents.append('canvas'))
                 self.app.pageTabs.bind('<<CalculationInputProbe>>',lambda event:inputEvents.append('tabs'))
+                self.app.projectTabs.bind('<<CalculationInputProbe>>',lambda event:inputEvents.append('projects'))
                 calculate=self.app.CalculateDoer
                 commands=(calculate,self.app.SParameterViewerDoer,self.app.HelpDoer,
                           self.app.SaveProjectDoer,self.app.OpenProjectDoer,self.app.AddPartDoer)
@@ -1258,8 +1260,10 @@ class TestSchematicPages(unittest.TestCase):
                         self.assertEqual(self.app.Drawing.stateMachine.state,'Calculating')
                         self.assertEqual(canvas.bindtags(),('CalculationBlocked',))
                         self.assertEqual(self.app.pageTabs.bindtags(),('CalculationBlocked',))
+                        self.assertEqual(self.app.projectTabs.bindtags(),('CalculationBlocked',))
                         canvas.event_generate('<<CalculationInputProbe>>')
                         self.app.pageTabs.event_generate('<<CalculationInputProbe>>')
+                        self.app.projectTabs.event_generate('<<CalculationInputProbe>>')
                         self.app.root.update()
                         self.assertEqual(inputEvents,[])
                         for doer in commands:
@@ -1299,9 +1303,11 @@ class TestSchematicPages(unittest.TestCase):
                 self.assertEqual(self.app.Drawing.stateMachine.state,'Nothing')
                 self.assertEqual(canvas.bindtags(),originalCanvasTags)
                 self.assertEqual(self.app.pageTabs.bindtags(),originalTabTags)
+                self.assertEqual(self.app.projectTabs.bindtags(),originalProjectTabTags)
                 canvas.event_generate('<<CalculationInputProbe>>')
                 self.app.pageTabs.event_generate('<<CalculationInputProbe>>')
-                self.assertEqual(inputEvents,['canvas','tabs'])
+                self.app.projectTabs.event_generate('<<CalculationInputProbe>>')
+                self.assertEqual(inputEvents,['canvas','tabs','projects'])
                 self.assertEqual([doer.active for doer in commands],initialStates)
                 for doer in commands:
                     if doer.toolBarElement is not None:

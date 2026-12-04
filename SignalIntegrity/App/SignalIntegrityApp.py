@@ -2137,7 +2137,7 @@ class SignalIntegrityApp(tk.Frame):
         menuStates=[(index,self.mainMenu.entrycget(index,'state'))
                     for index in range(self.mainMenu.index('end')+1)
                     if self.mainMenu.type(index)=='cascade']
-        widgets=(self.pageTabs,self.pageTabSpace)
+        widgets=(self.projectTabs,self.pageTabs,self.pageTabSpace)
         bindtags=[widget.bindtags() for widget in widgets]
         stateMachine=self.Drawing.stateMachine
         self.calculationDepth=1
