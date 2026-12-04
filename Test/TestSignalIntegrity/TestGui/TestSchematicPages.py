@@ -128,8 +128,7 @@ class TestSchematicPages(unittest.TestCase):
              patch('tkinter.simpledialog.askstring',return_value='Imported'):
             self.app.onAddSchematicPageFromProject()
 
-    def selectResultAboveSchematic(self,item,delay=0):
-        from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
+    def selectResultAboveSchematic(self,item):
         dock=self.app.resultsDock
         action=dock.actions[item]
         opened=[]
@@ -142,14 +141,40 @@ class TestSchematicPages(unittest.TestCase):
             return window
         with patch.dict(dock.actions,{item:openWithSchematicRaised}), \
              patch.object(dock.tree,'selection',return_value=(item,)), \
-             patch.object(dock.tree,'selection_remove'), \
-             patch.object(dock,'LoadingMessage',side_effect=lambda:DelayedInformationMessage(
-                 self.app,'Loading Results','Please wait',delay=delay)):
+             patch.object(dock.tree,'selection_remove'):
             dock.OnSelect(None)
         self.app.root.update()
         stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
         self.assertGreater(stack.index(str(opened[-1])),stack.index(str(self.app.root)))
         return opened[-1]
+
+    def test_saved_results_respect_project_open_read_only_settings(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+
+        SignalIntegrity.App.Preferences['ProjectFiles.OpenProjectsReadOnly']=False
+        self.app.InstallResults([Result('simulation',{'output waveforms':[0.5],
+                                                      'output waveform labels':['output']})])
+        filename=str(self.targetDir/'open-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        for preference,explicit,expected in ((False,None,False),(True,None,True),
+                                              (True,False,False),(False,True,True)):
+            with self.subTest(preference=preference,explicit=explicit):
+                SignalIntegrity.App.Preferences['ProjectFiles.OpenProjectsReadOnly']=preference
+                self.app.OpenProjectFile(filename,showError=False,readOnly=explicit)
+                self.assertEqual(self.app.ReadOnly(),expected)
+                self.assertEqual(len(self.app.resultsDock.results),1)
+        SignalIntegrity.App.Project['ProjectProperties.ReadOnly']=True
+        readOnlyFile=str(self.targetDir/'read-only-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(readOnlyFile))
+        SignalIntegrity.App.Preferences['ProjectFiles.OpenProjectsReadOnly']=False
+        self.app.OpenProjectFile(readOnlyFile,showError=False)
+        self.assertTrue(self.app.ReadOnly())
+        self.app.OpenProjectFile(readOnlyFile,showError=False,readOnly=False)
+        self.assertFalse(self.app.ReadOnly())
+        self.assertEqual(len(self.app.resultsDock.results),1)
 
     def test_read_only_project_without_arguments_can_be_saved(self):
         destination=str(self.targetDir/'read-only-copy.si')
@@ -170,6 +195,165 @@ class TestSchematicPages(unittest.TestCase):
             self.assertFalse(self.app.SaveProjectToFile(destination))
         error.assert_called_once()
         self.assertFalse(Path(destination).exists())
+
+    def test_saving_project_shows_message_during_encoding_and_write(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.InformationMessage import InformationMessage
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.App.ResultPersistence import EncodeResults
+
+        for includeResults in (False,True):
+            with self.subTest(includeResults=includeResults):
+                if includeResults:
+                    self.app.InstallResults([Result('simulation',{})])
+                messages=[]
+                def makeMessage(*args):
+                    message=InformationMessage(*args)
+                    messages.append(message)
+                    return message
+                def checkMessage():
+                    self.assertEqual(len(messages),1)
+                    self.assertTrue(messages[0].winfo_ismapped())
+                    self.assertEqual(messages[0].label.cget('text'),'Saving Project - please wait')
+                    self.app.root.tk.call(messages[0].protocol('WM_DELETE_WINDOW'))
+                    self.assertTrue(messages[0].winfo_exists())
+                def encode(results):
+                    checkMessage()
+                    return EncodeResults(results)
+                project=SignalIntegrity.App.Project
+                write=project.Write
+                def save(*args):
+                    checkMessage()
+                    return write(*args)
+                destination=str(self.targetDir/('save-message-'+str(includeResults)+'.si'))
+                with patch('SignalIntegrity.App.SignalIntegrityApp.InformationMessage',side_effect=makeMessage), \
+                     patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True), \
+                     patch('SignalIntegrity.App.ResultPersistence.EncodeResults',side_effect=encode) as encoder, \
+                     patch.object(project,'Write',side_effect=save):
+                    self.assertTrue(self.app.SaveProjectToFile(destination))
+                self.assertEqual(encoder.call_count,int(includeResults))
+                self.assertFalse(messages[0].winfo_exists())
+                self.assertTrue(Path(destination).is_file())
+
+    def test_saving_project_closes_message_on_failure_and_cancel(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.InformationMessage import InformationMessage
+        from SignalIntegrity.App.Result import Result
+
+        messages=[]
+        def makeMessage(*args):
+            message=InformationMessage(*args)
+            messages.append(message)
+            return message
+        destination=str(self.targetDir/'save-error.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.InformationMessage',side_effect=makeMessage):
+            with patch.object(SignalIntegrity.App.Project,'Write',side_effect=OSError('write failed')):
+                with self.assertRaisesRegex(OSError,'write failed'):
+                    self.app.SaveProjectToFile(destination)
+            self.assertFalse(messages[-1].winfo_exists())
+
+            self.app.InstallResults([Result('simulation',{})])
+            with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=None):
+                self.assertFalse(self.app.SaveProjectToFile(destination))
+            self.assertEqual(len(messages),1)
+
+            def showError(*args):
+                self.assertFalse(messages[-1].winfo_exists())
+            with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True), \
+                 patch('SignalIntegrity.App.ResultPersistence.EncodeResults',side_effect=ValueError('bad results')), \
+                 patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror',side_effect=showError) as error:
+                self.assertFalse(self.app.SaveProjectToFile(destination))
+            error.assert_called_once_with('Save Results','bad results')
+            self.assertEqual(len(messages),2)
+
+    def test_close_all_results_keeps_docked_results(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.FrequencyDomain.TransferMatrices import TransferMatrices
+        from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
+        from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+
+        waveform=Waveform(TimeDescriptor(0.,2,1.),[0.,0.5])
+        result=Result('simulation',{'output waveforms':[waveform],'output waveform labels':['output'],
+            'source names':['input'],'transfer matrices':TransferMatrices([0.,1.],[[[0.]],[[1.]]])})
+        self.app.InstallResults([result])
+        filename=str(self.targetDir/'close-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        dock=self.app.resultsDock
+        results=dock.results[:]
+        savedResults=SignalIntegrity.App.Project['SavedResults']
+        items=dock.tree.get_children()
+        dock.UndockAll()
+        dock.windows[0].onExamineTransferMatrices()
+        windows=dock.windows[:]
+        self.assertGreaterEqual(len(windows),3)
+        unrelated=tk.Toplevel(self.app)
+        dock.CancelCascade()
+        dock.CancelLift()
+        dock.cascadeAfterId=dock.after(10000,lambda:None)
+        dock.liftAfterId=dock.after(10000,lambda:None)
+        callbacks=(dock.cascadeAfterId,dock.liftAfterId)
+        with patch('SignalIntegrity.App.ResultsDock.messagebox.askyesno') as confirm:
+            dock.closeAllButton.invoke()
+        confirm.assert_not_called()
+        self.assertTrue(all(not window.winfo_exists() for window in windows))
+        self.assertTrue(unrelated.winfo_exists())
+        self.assertEqual(dock.windows,[])
+        self.assertEqual(dock.results,results)
+        self.assertEqual(dock.tree.get_children(),items)
+        self.assertEqual(SignalIntegrity.App.Project['SavedResults'],savedResults)
+        self.assertTrue(dock.winfo_manager())
+        for callback in callbacks:
+            self.assertNotIn(callback,self.app.root.tk.call('after','info'))
+        reopened=self.selectResultAboveSchematic(items[0])
+        self.assertTrue(reopened.winfo_exists())
+        dock.closeAllButton.invoke()
+        dock.closeAllButton.invoke()
+        self.assertEqual(dock.results,results)
+        unrelated.destroy()
+
+    def test_clear_all_results_requires_confirmation(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+
+        result=Result('simulation',{'output waveforms':[0.5],'output waveform labels':['output']})
+        self.app.InstallResults([result])
+        filename=str(self.targetDir/'clear-results.si')
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        dock=self.app.resultsDock
+        savedResults=SignalIntegrity.App.Project['SavedResults']
+        self.assertTrue(savedResults)
+        originalFile=Path(filename).read_bytes()
+        resultWindow=dock.Track(tk.Toplevel(self.app))
+        simulatorWindow=tk.Toplevel(self.app)
+        self.app.simulator.simulatorDialog=simulatorWindow
+        with patch('SignalIntegrity.App.ResultsDock.messagebox.askyesno',return_value=False) as confirm:
+            dock.clearAllButton.invoke()
+        confirm.assert_called_once()
+        self.assertEqual(len(dock.results),1)
+        self.assertEqual(SignalIntegrity.App.Project['SavedResults'],savedResults)
+        self.assertTrue(resultWindow.winfo_exists())
+        self.assertTrue(simulatorWindow.winfo_exists())
+        self.assertTrue(dock.winfo_manager())
+        with patch('SignalIntegrity.App.ResultsDock.messagebox.askyesno',return_value=True) as confirm:
+            dock.clearAllButton.invoke()
+        confirm.assert_called_once()
+        self.assertEqual(dock.results,[])
+        self.assertEqual(SignalIntegrity.App.Project['SavedResults'],'')
+        self.assertFalse(resultWindow.winfo_exists())
+        self.assertFalse(simulatorWindow.winfo_exists())
+        self.assertFalse(dock.winfo_manager())
+        self.assertEqual(Path(filename).read_bytes(),originalFile)
+        with patch('SignalIntegrity.App.ResultsDock.messagebox.askyesno') as confirm:
+            dock.OnClearAll()
+        confirm.assert_not_called()
+        self.assertTrue(self.app.SaveProjectToFile(filename))
+        self.app.OpenProjectFile(filename,showError=False)
+        self.assertEqual(dock.results,[])
 
     def test_results_tree_expansion_controls(self):
         from SignalIntegrity.App.Result import Result
@@ -241,6 +425,7 @@ class TestSchematicPages(unittest.TestCase):
     def test_make_read_only_is_available_after_making_writable(self):
         from SignalIntegrity.App.Result import Result
         self.app.InstallResults([Result('s-parameters',{})])
+        self.app.onMakeReadOnly()
         self.assertFalse(self.app.MakeReadOnlyDoer.active)
         self.app.onMakeWritable()
         self.assertTrue(self.app.MakeReadOnlyDoer.active)
@@ -254,10 +439,10 @@ class TestSchematicPages(unittest.TestCase):
             self.assertFalse(self.app.CheckSaveCurrentProject())
         ask.assert_called_once()
 
-    def test_slow_result_and_project_loading_show_delayed_wait_message(self):
+    def test_result_and_project_loading_messages_are_immediate_and_topmost(self):
         import sys
-        import time
         from SignalIntegrity.App.InformationMessage import InformationMessage
+        from SignalIntegrity.App.ProjectFile import ProjectFile
         from SignalIntegrity.App.Result import Result
 
         def messageWindows(widget=None):
@@ -274,42 +459,83 @@ class TestSchematicPages(unittest.TestCase):
         dock=self.app.resultsDock
         item=dock.Add('Result','sparameters',lambda:None)
         seen=[]
-        dock.actions[item]=lambda:seen.append(messages())
-        dock.tree.selection_set(item)
-        dock.OnSelect(None)
-        self.assertEqual(seen,[[]])
-
-        def slow():
-            time.sleep(0.6)
-            seen.append(messages())
-            message=messageWindows()[0]
+        def checkResultMessage():
+            found=messageWindows()
+            self.assertEqual([message.title() for message in found],['Opening Results'])
+            message=found[0]
+            self.assertTrue(message.winfo_ismapped())
+            self.assertTrue(bool(int(message.attributes('-topmost'))))
+            self.app.root.tk.call(message.protocol('WM_DELETE_WINDOW'))
+            self.assertTrue(message.winfo_exists())
             message.update_idletasks()
             width,height=message.winfo_reqwidth(),message.winfo_reqheight()
             seen.append(tuple(int(value) for value in message.geometry().split('+')[1:3])==(400-width//2,300-height//2))
-        dock.actions[item]=slow
+        dock.actions[item]=checkResultMessage
         dock.tree.selection_set(item)
         with patch.object(InformationMessage,'winfo_pointerxy',return_value=(400,300)):
             dock.OnSelect(None)
-        self.assertEqual(seen[-2],['Loading Results'])
-        self.assertTrue(seen[-1])
+        self.assertEqual(seen,[True])
+        self.assertEqual(messages(),[])
+        seen.clear()
+        with patch.object(InformationMessage,'winfo_pointerxy',return_value=(400,300)):
+            dock.UndockAll()
+        self.assertEqual(seen,[True])
+        self.assertEqual(messages(),[])
+
+        resultWindow=tk.Toplevel(self.app)
+        resultWindow.withdraw()
+        showWindow=resultWindow.deiconify
+        def showWhileLoading():
+            checkResultMessage()
+            showWindow()
+        dock.actions[item]=lambda:resultWindow
+        with patch.object(InformationMessage,'winfo_pointerxy',return_value=(400,300)), \
+             patch.object(resultWindow,'deiconify',side_effect=showWhileLoading) as show, \
+             patch.object(dock.tree,'selection',return_value=(item,)), \
+             patch.object(dock,'Cascade'), patch.object(dock,'LiftResults'):
+            dock.OnSelect(None)
+            dock.UndockAll()
+        self.assertEqual(show.call_count,2)
+        self.assertEqual(messages(),[])
+        dock.CancelLift()
+        resultWindow.destroy()
+
+        def failLoading():
+            checkResultMessage()
+            raise ValueError('result loading failed')
+        dock.actions[item]=failLoading
+        with patch.object(InformationMessage,'winfo_pointerxy',return_value=(400,300)), \
+             patch.object(dock.tree,'selection',return_value=(item,)):
+            with self.assertRaisesRegex(ValueError,'result loading failed'):
+                dock.OnSelect(None)
         self.assertEqual(messages(),[])
         self.assertIsNone(sys.getprofile())
 
         self.app.onMakeWritable()
+        readProject=ProjectFile.Read
         initFromProject=self.app.Drawing.InitFromProject
-        def slowInit(*args,**kwargs):
-            time.sleep(0.6)
-            seen.append(messages())
+        projectSeen=[]
+        def checkOpeningMessage(phase):
+            found=messageWindows()
+            self.assertEqual([message.title() for message in found],['Opening Project'])
+            self.assertTrue(found[0].winfo_ismapped())
+            self.assertTrue(bool(int(found[0].attributes('-topmost'))))
+            projectSeen.append(phase)
+        def observedRead(projectFile,*args,**kwargs):
+            checkOpeningMessage('read')
+            return readProject(projectFile,*args,**kwargs)
+        def observedInit(*args,**kwargs):
+            checkOpeningMessage('initialize')
             return initFromProject(*args,**kwargs)
-        with patch.object(self.app.Drawing,'InitFromProject',side_effect=slowInit):
+        with patch.object(ProjectFile,'Read',observedRead), \
+             patch.object(self.app.Drawing,'InitFromProject',side_effect=observedInit):
             self.app.OpenProjectFile(self.target,showError=False,readOnly=False)
-        self.assertEqual(seen[-1],['Opening Project'])
+        self.assertEqual(projectSeen,['read','initialize'])
         self.assertEqual(messages(),[])
         self.assertIsNone(sys.getprofile())
         self.assertEqual(self.app.fileparts.filename,'target')
 
     def test_recalled_waveform_appears_above_schematic(self):
-        from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
         from SignalIntegrity.App.Result import Result
         from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
         from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
@@ -327,30 +553,25 @@ class TestSchematicPages(unittest.TestCase):
             return result
 
         dock.actions[item]=openWithSchematicRaised
-        for delay in (60,0):
-            with self.subTest(delay=delay), \
-                 patch.object(dock.tree,'selection',return_value=(item,)), \
-                 patch.object(dock.tree,'selection_remove'), \
-                 patch.object(dock,'LoadingMessage',
-                              side_effect=lambda:DelayedInformationMessage(
-                                  self.app,'Loading Results','Please wait',delay=delay)):
-                dock.OnSelect(None)
-                self.app.root.update()
-                window=dock.windows[-1]
-                stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
-                self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
-                for value in (0.5,0.0,-0.5):
-                    window.ZoomsInitialized=False
-                    window.UpdateWaveforms([value],['output'])
-                    lower,upper=window.plt.get_ylim()
-                    self.assertLess(lower,value)
-                    self.assertGreater(upper,value)
-                window.ZoomsInitialized=False
-                window.UpdateWaveforms([Waveform(TimeDescriptor(0.,1,1.e9),[0.5])],['output'])
-                left,right=window.plt.get_xlim()
-                self.assertLess(left,0.)
-                self.assertGreater(right,0.)
-                window.destroy()
+        with patch.object(dock.tree,'selection',return_value=(item,)), \
+             patch.object(dock.tree,'selection_remove'):
+            dock.OnSelect(None)
+        self.app.root.update()
+        window=dock.windows[-1]
+        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
+        for value in (0.5,0.0,-0.5):
+            window.ZoomsInitialized=False
+            window.UpdateWaveforms([value],['output'])
+            lower,upper=window.plt.get_ylim()
+            self.assertLess(lower,value)
+            self.assertGreater(upper,value)
+        window.ZoomsInitialized=False
+        window.UpdateWaveforms([Waveform(TimeDescriptor(0.,1,1.e9),[0.5])],['output'])
+        left,right=window.plt.get_xlim()
+        self.assertLess(left,0.)
+        self.assertGreater(right,0.)
+        window.destroy()
 
     def test_waveform_result_tree_opens_all_or_one_waveform(self):
         from SignalIntegrity.App.Result import Result
@@ -429,24 +650,22 @@ class TestSchematicPages(unittest.TestCase):
         secondItem=dock.Add('Second','waveform',lambda:dock.Track(tk.Toplevel(self.app)))
         hidden=dock.Track(tk.Toplevel(self.app))
         hidden.withdraw()
-        for delay in (60,0):
-            with self.subTest(delay=delay):
-                first=self.selectResultAboveSchematic(firstItem,delay)
-                child=tk.Toplevel(first)
-                self.app.root.update()
-                second=self.selectResultAboveSchematic(secondItem,delay)
-                stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
-                for window in (first,child,second):
-                    self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
-                self.assertEqual(stack[-1],str(second))
-                self.assertEqual(hidden.state(),'withdrawn')
-                self.app.root.lift()
-                self.app.root.update()
-                stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
-                for window in (first,child,second):
-                    self.assertLess(stack.index(str(window)),stack.index(str(self.app.root)))
-                first.destroy()
-                second.destroy()
+        first=self.selectResultAboveSchematic(firstItem)
+        child=tk.Toplevel(first)
+        self.app.root.update()
+        second=self.selectResultAboveSchematic(secondItem)
+        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        for window in (first,child,second):
+            self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
+        self.assertEqual(stack[-1],str(second))
+        self.assertEqual(hidden.state(),'withdrawn')
+        self.app.root.lift()
+        self.app.root.update()
+        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        for window in (first,child,second):
+            self.assertLess(stack.index(str(window)),stack.index(str(self.app.root)))
+        first.destroy()
+        second.destroy()
 
     def test_result_window_callbacks_cancel_when_cleared_or_destroyed(self):
         dock=self.app.resultsDock
@@ -497,7 +716,7 @@ class TestSchematicPages(unittest.TestCase):
         with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
             self.app.onCalculate()
         error.assert_not_called()
-        self.assertTrue(self.app.ReadOnly())
+        self.assertFalse(self.app.ReadOnly())
         self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
         results=self.app.resultsDock.results
         self.assertEqual(len(results),1)
@@ -536,8 +755,8 @@ class TestSchematicPages(unittest.TestCase):
         np.testing.assert_array_equal(saved['transfer matrices'],results[0]['transfer matrices'])
         self.app.resultsDock.SetWidth(64)
         self.app.OpenProjectFile(filename,showError=False,readOnly=False)
-        self.assertTrue(self.app.ReadOnly())
-        self.assertFalse(self.app.resultsDock.expanded)
+        self.assertFalse(self.app.ReadOnly())
+        self.assertTrue(self.app.resultsDock.expanded)
         self.assertEqual(len(self.app.resultsDock.results),1)
         self.app.resultsDock.UndockAll()
         self.assertEqual(len(self.app.resultsDock.windows),len(labels))
@@ -554,7 +773,6 @@ class TestSchematicPages(unittest.TestCase):
         waveform=self.app.resultsDock.windows[0]
         self.assertGreater(stack.index(str(waveform)),stack.index(str(self.app.root)))
         eye=self.app.resultsDock.windows[labels.index('Eye Diagram: Vout2')]
-        from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
         dock=self.app.resultsDock
         eyeItem=next(item for item in dock.tree.get_children()
                      if dock.tree.item(item,'text') == 'Eye Diagram: Vout2')
@@ -564,9 +782,7 @@ class TestSchematicPages(unittest.TestCase):
             self.app.root.update_idletasks()
             self.app.root.lift()
             return window
-        with patch.dict(dock.actions,{eyeItem:openEyeWithSchematicRaised}), \
-             patch.object(dock,'LoadingMessage',side_effect=lambda:DelayedInformationMessage(
-                 self.app,'Loading Results','Please wait',delay=0)):
+        with patch.dict(dock.actions,{eyeItem:openEyeWithSchematicRaised}):
             dock.UndockAll()
         self.app.root.update()
         stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
@@ -579,6 +795,10 @@ class TestSchematicPages(unittest.TestCase):
         self.assertTrue(child.winfo_exists())
         self.app.onMakeWritable()
         self.assertFalse(self.app.ReadOnly())
+        self.assertTrue(self.app.resultsDock.results)
+        self.assertTrue(child.winfo_exists())
+        with patch.object(self.app.simulator,'Simulate',return_value=None):
+            self.app.onSimulate()
         self.assertEqual(self.app.resultsDock.results,[])
         self.assertEqual(self.app.resultsDock.windows,[])
         self.assertFalse(child.winfo_exists())
@@ -616,6 +836,7 @@ class TestSchematicPages(unittest.TestCase):
         tree.item(waveformItem,open=True)
         self.assertEqual(list(children(waveformItem)),
                          dock.results[0]['output waveform labels'])
+        self.assertEqual(dock.itemIcons[waveformItem],'waveform')
         firstLabel=dock.results[0]['output waveform labels'][0]
         select(children(waveformItem)[firstLabel])
         self.assertEqual(dock.windows[-1].totalwaveformNamesList,[firstLabel])
@@ -628,6 +849,8 @@ class TestSchematicPages(unittest.TestCase):
         eyeChildren=children(eyeItem)
         self.assertIn('Bathtub Curve',eyeChildren)
         self.assertIn('Sampled Waveforms',eyeChildren)
+        self.assertEqual(dock.itemIcons[eyeChildren['Bathtub Curve']],'bathtub')
+        self.assertEqual(dock.itemIcons[eyeChildren['Sampled Waveforms']],'sampled-waveform')
         measurementItem=eyeChildren['Eye Measurements']
         self.assertTrue(tree.item(measurementItem,'open'))
         tabs=children(measurementItem)
@@ -647,7 +870,8 @@ class TestSchematicPages(unittest.TestCase):
         self.assertTrue(eye.simulatorDialog.winfo_viewable())
         select(eyeChildren['Sampled Waveforms'])
         select(eyeItem)
-        eye.destroy()
+        dock.closeAllButton.invoke()
+        self.assertFalse(eye.winfo_exists())
         self.assertFalse(measurements.winfo_exists())
         select(tabs['Error Rates'])
         eye=dock.eyeWindows[id(dock.results[0]['eye diagrams'][0])]
@@ -675,6 +899,9 @@ class TestSchematicPages(unittest.TestCase):
             eye.eyeDiagramMeasurementsDialog.tabControl.select()),2)
         self.assertTrue(eye.eyeDiagramMeasurementsDialog.winfo_viewable())
         self.app.onMakeWritable()
+        self.assertTrue(eye.winfo_exists())
+        with patch.object(self.app.simulator,'Simulate',return_value=None):
+            self.app.onSimulate()
         self.assertFalse(eye.winfo_exists())
 
     def test_noise_result_tree_opens_measurements_and_transfer(self):
@@ -695,6 +922,7 @@ class TestSchematicPages(unittest.TestCase):
         tree=dock.tree
         noiseItem=next(item for item in tree.get_children()
                        if tree.item(item,'text').startswith('Noise: ') and 'Full Breakdown' not in tree.item(item,'text'))
+        self.assertEqual(dock.itemIcons[noiseItem],'noise')
         tree.item(noiseItem,open=True)
         children={tree.item(item,'text'):item for item in tree.get_children(noiseItem)}
         self.assertEqual(set(children),{'Noise Measurements','Noise Transfer Parameters'})
@@ -702,7 +930,10 @@ class TestSchematicPages(unittest.TestCase):
         noise=dock.noiseWindows[(id(dock.results[0]),None)]
         self.assertTrue(noise.noiseMeasurementsDialog.winfo_viewable())
         self.assertFalse(noise.winfo_viewable())
-        noise.destroy()
+        measurements=noise.noiseMeasurementsDialog
+        dock.closeAllButton.invoke()
+        self.assertFalse(noise.winfo_exists())
+        self.assertFalse(measurements.winfo_exists())
         self.selectResultAboveSchematic(children['Noise Measurements'])
         noise=dock.noiseWindows[(id(dock.results[0]),None)]
         self.assertTrue(noise.noiseMeasurementsDialog.winfo_viewable())
@@ -719,6 +950,10 @@ class TestSchematicPages(unittest.TestCase):
         self.selectResultAboveSchematic(noiseItem)
         self.selectResultAboveSchematic(breakdown)
         self.app.onMakeWritable()
+        self.assertTrue(noise.winfo_exists())
+        self.assertTrue(breakdownWindow.winfo_exists())
+        with patch.object(self.app.simulator,'Simulate',return_value=None):
+            self.app.onSimulate()
         self.assertFalse(noise.winfo_exists())
         self.assertFalse(breakdownWindow.winfo_exists())
 
@@ -728,7 +963,7 @@ class TestSchematicPages(unittest.TestCase):
         self.app.OpenProjectFile(self.target,showError=False,args={'x':'3'},readOnly=False)
         sp=SParameters([0.,1e9],[[[0.]],[[0.]]])
         self.app.InstallResults([Result('s-parameters',{'s-parameters':sp,'file names':'result.s1p'})])
-        self.assertTrue(self.app.ReadOnly())
+        self.assertFalse(self.app.ReadOnly())
         self.assertTrue(self.app.SaveProjectDoer.active)
         filename=str(self.targetDir/'arguments-result.si')
         with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
@@ -774,8 +1009,8 @@ class TestSchematicPages(unittest.TestCase):
         result=headless.VirtualProbe(EyeDiagrams=True)
         filename=str(self.targetDir/'headless-results.si')
         headless.SaveProjectToFile(filename,results=result)
-        self.app.OpenProjectFile(filename,showError=False)
-        self.assertTrue(self.app.ReadOnly())
+        self.app.OpenProjectFile(filename,showError=False,readOnly=False)
+        self.assertFalse(self.app.ReadOnly())
         labels=[self.app.resultsDock.tree.item(item,'text') for item in self.app.resultsDock.tree.get_children()]
         self.assertIn('Transfer Parameters',labels)
         self.assertIn('Eye Diagram: Vout2',labels)
@@ -794,12 +1029,14 @@ class TestSchematicPages(unittest.TestCase):
         with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=False):
             self.assertTrue(self.app.SaveProjectToFile(filename))
         self.assertEqual(len(self.app.resultsDock.results),1)
+        self.app.resultsDock.SetWidth(64)
         self.app.OpenProjectFile(filename,showError=False,readOnly=False)
         self.assertFalse(self.app.ReadOnly())
         self.assertEqual(self.app.resultsDock.results,[])
+        self.assertFalse(self.app.resultsDock.expanded)
         self.assertFalse(self.app.resultsDock.winfo_manager())
 
-    def test_undo_after_making_results_writable_does_not_save_stale_results(self):
+    def test_undo_after_making_results_writable_keeps_results_until_calculation(self):
         from SignalIntegrity.App.Result import Result
         from SignalIntegrity.Lib.SParameters.SParameters import SParameters
         sp=SParameters([0.,1e9],[[[0.]],[[0.]]])
@@ -807,12 +1044,75 @@ class TestSchematicPages(unittest.TestCase):
         filename=str(self.targetDir/'saved-results.si')
         with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
             self.assertTrue(self.app.SaveProjectToFile(filename))
-        self.app.OpenProjectFile(filename,showError=False)
+        self.app.resultsDock.SetWidth(64)
+        self.assertFalse(self.app.resultsDock.expanded)
+        self.app.OpenProjectFile(filename,showError=False,readOnly=True)
+        self.assertTrue(self.app.resultsDock.expanded)
         self.app.onMakeWritable()
         self.app.onUndo()
-        self.assertTrue(self.app.SaveProjectToFile(filename))
+        with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.askyesnocancel',return_value=True):
+            self.assertTrue(self.app.SaveProjectToFile(filename))
         self.app.OpenProjectFile(filename,showError=False)
+        self.assertEqual(len(self.app.resultsDock.results),1)
+        with patch.object(self.app.simulator,'Simulate',return_value=None):
+            self.app.onSimulate()
         self.assertEqual(self.app.resultsDock.results,[])
+
+    def test_calculation_entry_points_clear_previous_results_before_work(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+
+        methods=[('onSimulate',self.app.simulator,'Simulate'),
+                 ('onVirtualProbe',self.app.simulator,'VirtualProbe'),
+                 ('onCalculateSParameters',self.app,'CalculateSParameters'),
+                 ('onDeembed',self.app,'CheckEquations'),
+                 ('onCalculateErrorTerms',self.app,'CalculateErrorTerms'),
+                 ('onCalculate',self.app.SimulateDoer,'Execute')]
+        for method,owner,work in methods:
+            with self.subTest(method=method):
+                result=Result('simulation',{})
+                self.app.InstallResults([result])
+                SignalIntegrity.App.Project['SavedResults']='old results'
+                self.app.onMakeWritable()
+                self.assertEqual(self.app.resultsDock.results,[result])
+                self.assertEqual(SignalIntegrity.App.Project['SavedResults'],'old results')
+                def checkCleared(*args,**kwargs):
+                    self.assertEqual(self.app.resultsDock.results,[])
+                    self.assertEqual(SignalIntegrity.App.Project['SavedResults'],'')
+                    return None
+                with patch.object(owner,work,side_effect=checkCleared), \
+                     patch.object(self.app.CalculateSParametersDoer,'Execute'), \
+                     patch.object(self.app.VirtualProbeDoer,'Execute'), \
+                     patch.object(self.app.DeembedDoer,'Execute'), \
+                     patch.object(self.app.CalculateErrorTermsDoer,'Execute'):
+                    getattr(self.app,method)()
+
+    def test_restoring_default_arguments_preserves_result_windows(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
+        from SignalIntegrity.Lib.TimeDomain.Waveform.Waveform import Waveform
+
+        self.app.OpenProjectFile(self.target,showError=False,args={'x':'7'},readOnly=True)
+        result=Result('simulation',{'output waveform labels':['output'],
+            'output waveforms':[Waveform(TimeDescriptor(0.,64,1.e9),[0.]*64)]})
+        self.app.InstallResults([result])
+        dock=self.app.resultsDock
+        window=dock.ShowWaveforms(result)
+        with patch.object(self.app,'MakeWritableChoice',return_value=None):
+            self.app.onMakeWritable()
+        self.assertTrue(self.app.ReadOnly())
+        self.assertTrue(window.winfo_exists())
+        with patch.object(self.app,'MakeWritableChoice',return_value='default'):
+            self.app.onMakeWritable()
+        self.assertFalse(self.app.ReadOnly())
+        self.assertEqual(SignalIntegrity.App.Project['Variables'].VariableByName('x')['Value'],'2')
+        self.assertEqual(dock.results,[result])
+        self.assertTrue(window.winfo_exists())
+        with patch.object(self.app.simulator,'Simulate',return_value=None):
+            self.app.onSimulate()
+        self.assertFalse(window.winfo_exists())
+        self.assertEqual(dock.results,[])
 
     def test_calculating_does_not_lose_unsaved_schematic_changes(self):
         import SignalIntegrity.App
@@ -843,8 +1143,148 @@ class TestSchematicPages(unittest.TestCase):
              patch.object(self.app.DeembedDoer,'Execute'), \
              patch.object(self.app.CalculateErrorTermsDoer,'Execute'):
             self.app.onCalculate()
-        self.assertTrue(self.app.ReadOnly())
+        self.assertFalse(self.app.ReadOnly())
         self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Failed: 50%')
+
+    def test_calculation_blocks_commands_but_allows_abort(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.ProgressDialog import ProgressDialog
+
+        class Work:
+            def InstallCallback(self,callback):
+                self.callback=callback
+            def RemoveCallback(self):
+                self.callback=None
+
+        for progressWindow in (False,True):
+            with self.subTest(progressWindow=progressWindow):
+                SignalIntegrity.App.Preferences['Appearance.ProgressDialog']=progressWindow
+                canvas=self.app.Drawing.canvas
+                originalCanvasTags=canvas.bindtags()
+                originalTabTags=self.app.pageTabs.bindtags()
+                inputEvents=[]
+                canvas.bind('<<CalculationInputProbe>>',lambda event:inputEvents.append('canvas'))
+                self.app.pageTabs.bind('<<CalculationInputProbe>>',lambda event:inputEvents.append('tabs'))
+                calculate=self.app.CalculateDoer
+                commands=(calculate,self.app.SParameterViewerDoer,self.app.HelpDoer,
+                          self.app.SaveProjectDoer,self.app.OpenProjectDoer,self.app.AddPartDoer)
+                initialStates=[doer.active for doer in commands]
+                work=Work()
+                def simulate(**kwargs):
+                    def perform():
+                        self.assertTrue(self.app.calculationDepth)
+                        self.assertEqual(self.app.Drawing.stateMachine.state,'Calculating')
+                        self.assertEqual(canvas.bindtags(),('CalculationBlocked',))
+                        self.assertEqual(self.app.pageTabs.bindtags(),('CalculationBlocked',))
+                        canvas.event_generate('<<CalculationInputProbe>>')
+                        self.app.pageTabs.event_generate('<<CalculationInputProbe>>')
+                        self.app.root.update()
+                        self.assertEqual(inputEvents,[])
+                        for doer in commands:
+                            if doer.toolBarElement is not None:
+                                self.assertEqual(doer.toolBarElement.button.cget('state'),'disabled')
+                            if doer.menuElement is not None:
+                                self.assertEqual(doer.menuElement.menu.entrycget(doer.menuElement.label,'state'),
+                                                 'disabled')
+                            if doer.keyBindElement is not None:
+                                self.assertFalse(doer.keyBindElement.active)
+                        for index in range(self.app.mainMenu.index('end')+1):
+                            if self.app.mainMenu.type(index)=='cascade':
+                                self.assertEqual(self.app.mainMenu.entrycget(index,'state'),'disabled')
+                        self.app.Drawing.stateMachine.Nothing(True)
+                        self.assertEqual(self.app.Drawing.stateMachine.state,'Calculating')
+                        calculate.Activate(False)
+                        calculate.Activate(True)
+                        self.assertEqual(calculate.toolBarElement.button.cget('state'),'disabled')
+                        with patch.object(calculate,'command') as repeat, \
+                             patch.object(self.app,'CheckSaveCurrentProject') as close:
+                            calculate.toolBarElement.button.invoke()
+                            self.app.onClosing()
+                            repeat.assert_not_called()
+                            close.assert_not_called()
+                        if progressWindow:
+                            dialog.stopButton.invoke()
+                        else:
+                            self.app.statusbar.abortButton.invoke()
+                        self.assertTrue(dialog.stopCommand)
+                        self.assertFalse(work.callback(10))
+                        return None
+                    dialog=ProgressDialog(self.app,'Test Calculation',work,perform)
+                    return dialog.GetResult()
+                with patch.object(self.app.simulator,'Simulate',side_effect=simulate):
+                    self.app.onSimulate()
+                self.assertEqual(self.app.calculationDepth,0)
+                self.assertEqual(self.app.Drawing.stateMachine.state,'Nothing')
+                self.assertEqual(canvas.bindtags(),originalCanvasTags)
+                self.assertEqual(self.app.pageTabs.bindtags(),originalTabTags)
+                canvas.event_generate('<<CalculationInputProbe>>')
+                self.app.pageTabs.event_generate('<<CalculationInputProbe>>')
+                self.assertEqual(inputEvents,['canvas','tabs'])
+                self.assertEqual([doer.active for doer in commands],initialStates)
+                for doer in commands:
+                    if doer.toolBarElement is not None:
+                        self.assertEqual(doer.toolBarElement.button.cget('state'),
+                                         'normal' if doer.active else 'disabled')
+                inputEvents.clear()
+                simulate()
+                self.assertEqual(self.app.calculationDepth,0)
+                self.assertEqual(self.app.Drawing.stateMachine.state,'Nothing')
+                self.assertEqual(canvas.bindtags(),originalCanvasTags)
+                self.assertEqual(self.app.pageTabs.bindtags(),originalTabTags)
+
+    def test_calculation_restores_commands_after_failure_and_nested_calls(self):
+        canvas=self.app.Drawing.canvas
+        canvasTags=canvas.bindtags()
+        tabTags=self.app.pageTabs.bindtags()
+        calculate=self.app.CalculateDoer
+        seen=[]
+        def simulate(**kwargs):
+            seen.append(self.app.calculationDepth)
+            self.assertEqual(calculate.toolBarElement.button.cget('state'),'disabled')
+            raise RuntimeError('calculation failed')
+        with patch.object(self.app.simulator,'Simulate',side_effect=simulate), \
+             patch.object(self.app.SimulateDoer,'Execute',side_effect=self.app.onSimulate), \
+             patch.object(self.app.CalculateSParametersDoer,'Execute'), \
+             patch.object(self.app.VirtualProbeDoer,'Execute'), \
+             patch.object(self.app.DeembedDoer,'Execute'), \
+             patch.object(self.app.CalculateErrorTermsDoer,'Execute'):
+            with self.assertRaisesRegex(RuntimeError,'calculation failed'):
+                self.app.onCalculate()
+        self.assertEqual(seen,[2])
+        self.assertEqual(self.app.calculationDepth,0)
+        self.assertEqual(canvas.bindtags(),canvasTags)
+        self.assertEqual(self.app.pageTabs.bindtags(),tabTags)
+        self.assertEqual(calculate.toolBarElement.button.cget('state'),
+                         'normal' if calculate.active else 'disabled')
+        self.assertEqual(self.app.mainMenu.entrycget(1,'state'),'normal')
+
+    def test_simulation_preserves_schematic_editability(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+
+        result=Result('simulation',{'output waveforms':[0.5],'output waveform labels':['output']})
+        for readOnly in (False,True):
+            with self.subTest(readOnly=readOnly):
+                self.app.OpenProjectFile(self.target,showError=False,readOnly=readOnly)
+                stateMachine=self.app.Drawing.stateMachine
+                def simulate(**kwargs):
+                    self.assertEqual(stateMachine.state,'Calculating')
+                    return result
+                with patch.object(self.app.simulator,'Simulate',side_effect=simulate):
+                    self.app.onSimulate()
+                self.assertEqual(self.app.ReadOnly(),readOnly)
+                self.assertIs(self.app.Drawing.stateMachine,stateMachine)
+                self.assertEqual(stateMachine.state,'Nothing')
+                self.assertEqual(self.app.resultsDock.results,[result])
+                with patch('tkinter.simpledialog.askstring',return_value='After simulation') as prompt:
+                    self.app.onAddSchematicPage()
+                if readOnly:
+                    prompt.assert_not_called()
+                    self.assertNotIn('After simulation',SignalIntegrity.App.Project.PageNames())
+                else:
+                    prompt.assert_called_once()
+                    self.assertIn('After simulation',SignalIntegrity.App.Project.PageNames())
+                self.assertEqual(self.app.resultsDock.results,[result])
 
     def test_calculation_expands_dock_without_overriding_view_or_width(self):
         from SignalIntegrity.App.Result import Result
@@ -907,7 +1347,7 @@ class TestSchematicPages(unittest.TestCase):
                 with patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
                     self.app.onCalculate()
                 error.assert_not_called()
-                self.assertTrue(self.app.ReadOnly())
+                self.assertFalse(self.app.ReadOnly())
                 self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
                 self.assertTrue(self.app.resultsDock.expanded)
                 if project.name == 'RC.si':
@@ -915,7 +1355,7 @@ class TestSchematicPages(unittest.TestCase):
                     self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
                     self.app.onMakeWritable()
                     self.app.onSimulate()
-                    self.assertTrue(self.app.ReadOnly())
+                    self.assertFalse(self.app.ReadOnly())
                     self.assertEqual(self.app.statusbar.label.cget('text'),'Calculation Complete')
                 self.assertEqual(self.app.resultsDock.results[0]['type'],kind)
                 labels=[self.app.resultsDock.tree.item(item,'text') for item in self.app.resultsDock.tree.get_children()]
@@ -928,8 +1368,8 @@ class TestSchematicPages(unittest.TestCase):
                      patch('SignalIntegrity.App.SignalIntegrityApp.messagebox.showerror') as error:
                     self.assertTrue(self.app.SaveProjectToFile(filename))
                 error.assert_not_called()
-                self.app.OpenProjectFile(filename,showError=False)
-                self.assertTrue(self.app.ReadOnly())
+                self.app.OpenProjectFile(filename,showError=False,readOnly=False)
+                self.assertFalse(self.app.ReadOnly())
                 self.app.resultsDock.UndockAll()
                 self.assertEqual(len(self.app.resultsDock.windows),len(labels))
 

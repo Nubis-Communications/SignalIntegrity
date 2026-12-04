@@ -285,6 +285,7 @@ class Doer(object):
     helpKeys=None
     def __init__(self,command,active=True):
         self.active=active
+        self.uiEnabled=True
         self.command=command
         self.menuElement=None
         self.toolBarElement=None
@@ -336,13 +337,21 @@ class Doer(object):
         if self.active==active:
             return self
         self.active=active
+        self.UpdateElements()
+        return self
+    def SetUIEnabled(self,enabled):
+        if self.uiEnabled!=enabled:
+            self.uiEnabled=enabled
+            self.UpdateElements()
+        return self
+    def UpdateElements(self):
+        active=self.active and self.uiEnabled
         if self.menuElement is not None:
             self.menuElement.Activate(active)
         if self.toolBarElement is not None:
             self.toolBarElement.Activate(active)
         if self.keyBindElement is not None:
             self.keyBindElement.Activate(active)
-        return self
     def Set(self,value):
         self.variable.set(value)
     def Bool(self):

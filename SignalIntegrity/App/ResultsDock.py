@@ -21,13 +21,15 @@ ResultsDock.py
 import copy
 import os
 import tkinter as tk
+from contextlib import contextmanager
 from tkinter import ttk
 from tkinter import font as tkfont
 
 import SignalIntegrity.App
+from SignalIntegrity.App import MessageBox as messagebox
 from PIL import ImageTk
 from SignalIntegrity.App.EyeDiagramDialog import EyeDiagramDialog
-from SignalIntegrity.App.InformationMessage import DelayedInformationMessage
+from SignalIntegrity.App.InformationMessage import InformationMessage
 from SignalIntegrity.App.MenuSystemHelpers import ToolTip
 from SignalIntegrity.App.Simulator import Simulator
 from SignalIntegrity.App.SimulatorDialog import SimulatorDialog
@@ -75,9 +77,13 @@ class ResultsDock(ttk.Frame):
         self.tree.bind('<<TreeviewOpen>>',self.OnTreeExpansion)
         self.tree.bind('<<TreeviewClose>>',self.OnTreeExpansion)
         self.expandAllButton=ttk.Button(self.body,command=self.ToggleAll)
-        self.expandAllButton.pack(fill=tk.X,pady=(6,0))
+        self.expandAllButton.pack(fill=tk.X,pady=(3,0))
         ToolTip.createToolTip(self.expandAllButton,'Expand or collapse all result branches')
-        ttk.Button(self.body,text='Open All Results',command=self.UndockAll).pack(fill=tk.X,pady=(6,0))
+        ttk.Button(self.body,text='Open All Results',command=self.UndockAll).pack(fill=tk.X,pady=(3,0))
+        self.closeAllButton=ttk.Button(self.body,text='Close All Results',command=self.CloseAll)
+        self.closeAllButton.pack(fill=tk.X,pady=(3,0))
+        self.clearAllButton=ttk.Button(self.body,text='Clear All Results',command=self.OnClearAll)
+        self.clearAllButton.pack(fill=tk.X,pady=(3,0))
         self.UpdateExpandAllButton()
         self.UpdateIcons()
 
@@ -91,8 +97,9 @@ class ResultsDock(ttk.Frame):
         color=tuple(component//257 for component in self.winfo_rgb(foreground))
         size=round(16*self.app.displayScale)
         self.icons={name:ImageTk.PhotoImage(RenderToolbarIcon(icon,color,size),master=self)
-                    for name,icon in (('waveform','system-run-3'),('transfer','sp-view'),
-                                      ('eye','eye'),('noise','variables-view'),
+                    for name,icon in (('waveform','waveform'),('sampled-waveform','sampled-waveform'),
+                                      ('transfer','sp-view'),('eye','eye'),('noise','sigma'),
+                                      ('bathtub','bathtub'),
                                       ('sparameters','sp-view'),('calibration','tooloptions'))}
         for item,icon in self.itemIcons.items():
             self.tree.item(item,image=self.icons[icon])
@@ -155,9 +162,9 @@ class ResultsDock(ttk.Frame):
                             self.Add('Optical','eye',
                                      lambda e=eye:self.ShowEyeMeasurements(e,2),measurementItem)
                         if 'Bathtub' in measurements:
-                            self.Add('Bathtub Curve','eye',lambda e=eye:self.ShowBathtub(e),eyeItem)
+                            self.Add('Bathtub Curve','bathtub',lambda e=eye:self.ShowBathtub(e),eyeItem)
                     if eye.prbswf is not None and eye.sampledWf is not None:
-                        self.Add('Sampled Waveforms','waveform',
+                        self.Add('Sampled Waveforms','sampled-waveform',
                                  lambda e=eye:self.ShowSampledWaveforms(e),eyeItem)
                 if result.get('noise'):
                     noise=result['noise']
@@ -230,8 +237,15 @@ class ResultsDock(ttk.Frame):
     def OnTreeExpansion(self,event):
         self.after_idle(self.UpdateExpandAllButton)
 
+    @contextmanager
     def LoadingMessage(self):
-        return DelayedInformationMessage(self.app,'Loading Results','Loading results\n Please wait.....')
+        message=InformationMessage(self.app,'Opening Results','Opening results\n Please wait.....',
+                                   atPointer=True,topmost=True)
+        try:
+            message.protocol('WM_DELETE_WINDOW',lambda:None)
+            yield message
+        finally:
+            message.destroy()
 
     def OnSelect(self,event):
         selection=self.tree.selection()
@@ -240,10 +254,10 @@ class ResultsDock(ttk.Frame):
             self.CancelLift()
             with self.LoadingMessage():
                 window=self.actions[selection[0]]()
+                if window is not None:
+                    window.deiconify()
+                    window.update_idletasks()
             if window is not None:
-                window.deiconify()
-                window.update_idletasks()
-                # Wait until mapping and loading-message activation have settled.
                 self.liftAfterId=self.after_idle(self.LiftResults,window)
             self.tree.selection_remove(selection)
 
@@ -274,10 +288,10 @@ class ResultsDock(ttk.Frame):
                 window=self.actions[item]()
                 if window is not None and window not in windows:
                     windows.append(window)
-        for window in windows:
-            if window.winfo_exists():
-                window.deiconify()
-                window.update_idletasks()
+            for window in windows:
+                if window.winfo_exists():
+                    window.deiconify()
+                    window.update_idletasks()
         self.LiftResults()
         self.Cascade(windows)
 
@@ -327,7 +341,13 @@ class ResultsDock(ttk.Frame):
             self.windows.append(window)
         return window
 
-    def Clear(self):
+    def OnClearAll(self):
+        if self.results and messagebox.askyesno('Clear All Results',
+                'Clear all results and close their windows? Saved project files will not change until you save.',
+                parent=self.app):
+            self.app.ClearResults()
+
+    def CloseAll(self):
         self.CancelCascade()
         self.CancelLift()
         for window in self.windows:
@@ -336,6 +356,9 @@ class ResultsDock(ttk.Frame):
         self.windows=[]
         self.eyeWindows={}
         self.noiseWindows={}
+
+    def Clear(self):
+        self.CloseAll()
         self.SetResults([])
 
     def Owner(self,result):

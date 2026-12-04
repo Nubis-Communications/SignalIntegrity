@@ -64,6 +64,17 @@ ICON_PATHS = {
     'variables-view': [('line', (8, 6, 10, 5, 11, 6, 12, 8, 13, 12, 14, 16, 15, 18, 17, 18, 18, 17)),
                        ('line', (5, 18, 7, 18, 9, 16, 12, 12, 15, 8, 17, 6, 19, 6))],
     'equations-view': [('line', (19, 4, 6, 4, 13, 12, 6, 20, 19, 20))],
+    'waveform': [('line', (2, 12, 4, 12, 6, 8, 8, 5, 10, 8, 12, 16, 14, 19,
+                           16, 16, 18, 8, 20, 5, 22, 8))],
+    'sampled-waveform': [('line', (2, 12, 4, 12, 6, 8, 8, 5, 10, 8, 12, 16,
+                                   14, 19, 16, 16, 18, 8, 20, 5, 22, 8)),
+                         ('dot', (4, 12)), ('dot', (8, 5)), ('dot', (12, 16)),
+                         ('dot', (16, 16)), ('dot', (20, 5))],
+    'sigma': [('line', (20.5, 7.5, 16, 7.5, 14, 7.5, 11.5, 8.3, 9.5, 9.5, 7.8, 11.5,
+                        7, 14, 7.8, 16, 9.5, 17.7, 11.5, 18, 14, 18, 16, 16.8, 17.7, 14.8,
+                        18.5, 12.3, 17.7, 10, 16, 8.8))],
+    'bathtub': [('line', (2, 3, 2, 21, 22, 21)),
+                ('line', (4, 5, 5, 9, 7, 13, 10, 16, 14, 16, 17, 13, 19, 9, 20, 5))],
     'photo': [('box', (3, 4, 21, 20)), ('oval', (6, 7, 10, 11)),
                ('line', (4, 19, 10, 13, 13, 16, 17, 11, 21, 16))],
     'help-contents-5': [('oval', (2, 2, 22, 22)), ('arc', (8, 5, 16, 13, 180, 450)),
@@ -106,6 +117,10 @@ def RenderToolbarIcon(name, color, size):
             draw.ellipse(points, outline=color, width=stroke)
         elif operation == 'arc':
             draw.arc(points, coordinates[4], coordinates[5], fill=color, width=stroke)
+        elif operation == 'dot':
+            x, y = points
+            radius = max(1, round(1.8 * scale))
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color)
         else:
             raise ValueError('Unknown toolbar drawing operation: ' + operation)
     resampling = getattr(Image, 'Resampling', Image).LANCZOS

@@ -34,6 +34,23 @@ class DrawingStateMachine(object):
         self.parent.canvas.bind('<Control-Button-3>',self.onControlMouseButton3TryToViewSomething)
     def ClipboardState(self):
         return self.state if self.state in ('PartLoaded','MultipleItemsOnClipboard') else None
+    def BeginCalculating(self):
+        self.calculationBindtags=self.parent.canvas.bindtags()
+        self.parent.canvas.bindtags(('CalculationBlocked',))
+        ready=False
+        try:
+            self.Nothing()
+            self.state='Calculating'
+            ready=True
+        finally:
+            if not ready:
+                self.parent.canvas.bindtags(self.calculationBindtags)
+                del self.calculationBindtags
+    def EndCalculating(self):
+        if self.state=='Calculating':
+            self.state='Nothing'
+        self.parent.canvas.bindtags(self.calculationBindtags)
+        del self.calculationBindtags
     def UnselectAllDevices(self):
         for device in self.parent.schematic.deviceList:
             device.selected=False
@@ -350,6 +367,8 @@ class DrawingStateMachine(object):
         pass
 
     def Nothing(self,force=False):
+        if getattr(self,'state',None)=='Calculating':
+            return
         if not hasattr(self,'state'):
             self.state=''
         if self.state != 'Nothing' or force:

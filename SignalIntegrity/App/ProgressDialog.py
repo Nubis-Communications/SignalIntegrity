@@ -99,6 +99,13 @@ class ProgressDialog(tk.Toplevel):
             return False
         return True
     def GetResult(self):
+        interaction=getattr(self.parent,'CalculationInteraction',None)
+        if interaction is not None:
+            with interaction():
+                return self._GetResult()
+        return self._GetResult()
+
+    def _GetResult(self):
         self.classOfThing.InstallCallback(self.Callback)
         # Disable interaction with the schematic while the calculation runs by
         # temporarily removing the canvas widget's own bind tag - the drawing state

@@ -90,6 +90,8 @@ class DrawingStateMachineReadOnly(DrawingStateMachine):
         app.MakeReadOnlyDoer.Activate(False)
 
     def Nothing(self,force=False):
+        if getattr(self,'state',None)=='Calculating':
+            return
         if not hasattr(self,'state'):
             self.state=''
         if self.state != 'Nothing' or force:

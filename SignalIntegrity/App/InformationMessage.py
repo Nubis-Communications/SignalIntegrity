@@ -27,11 +27,13 @@ import SignalIntegrity.App.Project
 from SignalIntegrity.App.MenuSystemHelpers import ToolBarElement
 
 class InformationMessage(tk.Toplevel):
-    def __init__(self, parent, title, message, atPointer=False):
+    def __init__(self, parent, title, message, atPointer=False, topmost=False):
         tk.Toplevel.__init__(self, parent)
         self.withdraw()
         self.parent=parent
         self.title(title)
+        if topmost:
+            self.attributes('-topmost', True)
         self.info=ToolBarElement(self,iconfile=SignalIntegrity.App.IconsDir+'dialog-information-4.gif',
                                 borderwidth=0).button
         self.info.pack(side=tk.LEFT,fill=tk.BOTH,expand=tk.YES)

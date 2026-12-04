@@ -21,6 +21,8 @@ SignalIntegrityApp.py
 import tkinter as tk
 from tkinter import simpledialog, ttk
 from tkinter import font
+from contextlib import contextmanager
+from functools import wraps
 from SignalIntegrity.App import MessageBox as messagebox
 
 from PIL import Image, ImageDraw, ImageTk
@@ -63,13 +65,20 @@ from SignalIntegrity.App.ProjectFile import ProjectFile
 from SignalIntegrity.App.CalculationPropertiesDialog import CalculationPropertiesDialog,CalculationProperty
 from SignalIntegrity.App.PartProperty import *
 from SignalIntegrity.App.Archive import Archive,SignalIntegrityExceptionArchive
-from SignalIntegrity.App.InformationMessage import InformationMessage,DelayedInformationMessage
+from SignalIntegrity.App.InformationMessage import InformationMessage
 from SignalIntegrity.App.VariablesDialog import VariablesDialog
 from SignalIntegrity.App.ProjectFile import VariableConfiguration
 from SignalIntegrity.Lib.Encryption import Encryption
 
 from SignalIntegrity.__about__ import __version__,__project__
 import SignalIntegrity.App.Project
+
+def CalculationCommand(method):
+    @wraps(method)
+    def run(self,*args,**kwargs):
+        with self.CalculationInteraction():
+            return method(self,*args,**kwargs)
+    return run
 
 class PageImportOptionsDialog(simpledialog.Dialog):
     def body(self,master):
@@ -95,6 +104,7 @@ class SignalIntegrityApp(tk.Frame):
         self.argsChangedProject=False
         self.pendingResults=None
         self.dirtyBeforeResults=False
+        self.calculationDepth=0
 
         SignalIntegrity.App.Preferences=Preferences()
         self.external=external
@@ -211,6 +221,7 @@ class SignalIntegrityApp(tk.Frame):
 
         # The menu system
         TheMenu=tk.Menu(self.root)
+        self.mainMenu=TheMenu
         self.root.config(menu=TheMenu)
         self.FileMenu=tk.Menu(self)
         TheMenu.add_cascade(label='File',menu=self.FileMenu,underline=0)
@@ -512,6 +523,8 @@ class SignalIntegrityApp(tk.Frame):
             SignalIntegrity.App.Project['Drawing.DrawingProperties.Geometry']=self.Drawing.ProjectGeometry()
 
     def onKey(self,event):
+        if self.calculationDepth:
+            return
 #       print "pressed", repr(event.keycode), repr(event.keysym)
         if self.readOnly:
             return
@@ -580,8 +593,6 @@ class SignalIntegrityApp(tk.Frame):
 
     def ResolveReadOnly(self,explicit):
         """an explicit request wins over the project's own setting, which wins over the preference"""
-        if SignalIntegrity.App.Project['SavedResults']:
-            return True
         if explicit is not None:
             return bool(explicit)
         if SignalIntegrity.App.Project['ProjectProperties.ReadOnly']:
@@ -612,11 +623,9 @@ class SignalIntegrityApp(tk.Frame):
             if choice is None:
                 return
             if choice == 'default':
-                self.OpenProjectFile(self.fileparts.FullFilePathExtension('.si'),args={},readOnly=False,discardResults=True)
+                self.OpenProjectFile(self.fileparts.FullFilePathExtension('.si'),args={},readOnly=False,
+                                     discardResults=True,preserveResults=True)
                 return
-        self.resultsDock.Clear()
-        SignalIntegrity.App.Project['SavedResults']=''
-        self.dirtyBeforeResults=False
         self.saveBlockedByArgs=False
         self.readOnly=False
         self.Drawing.InstallStateMachine()
@@ -652,16 +661,22 @@ class SignalIntegrityApp(tk.Frame):
     def onMakeReadOnly(self):
         if self.readOnly:
             return
-        # unsaved edits still prompt for saving, as they do after a calculation
+        # unsaved edits still prompt for saving after making the project read-only
         self.dirtyBeforeResults=self.ProjectChanged()
         self.SetReadOnly(True)
         self.statusbar.set('Schematic is now read only')
 
+    @contextmanager
     def OpeningProjectMessage(self):
-        return DelayedInformationMessage(self,'Opening Project',
-            'Opening project file: '+self.fileparts.FileNameWithExtension()+'\n Please wait.....')
+        message=InformationMessage(self,'Opening Project',
+            'Opening project file: '+self.fileparts.FileNameWithExtension()+'\n Please wait.....',
+            topmost=True)
+        try:
+            yield message
+        finally:
+            message.destroy()
 
-    def OpenProjectFile(self,filename,showError=True,args={},readOnly=None,discardResults=False):
+    def OpenProjectFile(self,filename,showError=True,args={},readOnly=None,discardResults=False,preserveResults=False):
         if filename is None:
             filename=''
         if isinstance(filename,tuple):
@@ -670,23 +685,22 @@ class SignalIntegrityApp(tk.Frame):
         if filename=='':
             return
 
-        self.simulator.DeleteDialogs()
+        if not preserveResults:
+            self.simulator.DeleteDialogs()
 
         try:
             cd=os.getcwd()
             self.fileparts=FileParts(filename)
             os.chdir(self.fileparts.AbsoluteFilePath())
             self.fileparts=FileParts(filename)
-            # The prompts between these phases need the grab, so only the slow work shows the wait message.
             with self.OpeningProjectMessage():
                 SignalIntegrity.App.Project=ProjectFile().Read(self.fileparts.FullFilePathExtension('.si'))
-            if discardResults:
-                SignalIntegrity.App.Project['SavedResults']=''
-            self.openArgs=dict(args)
-            self.SetVariables(args, reportMissing=True)
-            self.readOnly=self.ResolveReadOnly(self.readOnlyRequested if readOnly is None else readOnly)
-            self.saveBlockedByArgs=self.readOnly and bool(self.openArgs)
-            with self.OpeningProjectMessage():
+                if discardResults:
+                    SignalIntegrity.App.Project['SavedResults']=''
+                self.openArgs=dict(args)
+                self.SetVariables(args, reportMissing=True)
+                self.readOnly=self.ResolveReadOnly(self.readOnlyRequested if readOnly is None else readOnly)
+                self.saveBlockedByArgs=self.readOnly and bool(self.openArgs)
                 savedResults=SignalIntegrity.App.Project['SavedResults']
                 if savedResults and not self.argsChangedProject:
                     from SignalIntegrity.App.ResultPersistence import DecodeResults
@@ -695,14 +709,18 @@ class SignalIntegrityApp(tk.Frame):
                         savedResults=[savedResults]
                 else:
                     savedResults=[]
-                self.resultsDock.Clear()
+                if not preserveResults:
+                    self.resultsDock.Clear()
                 self.dirtyBeforeResults=False
                 project=SignalIntegrity.App.Project
                 # Older multipage files already included the strip, even without the flag.
                 legacyGeometry=not (project['GeometryIncludesTabs'] or project['Pages'] or
                                     project['FirstPageName']!='Main')
                 self.Drawing.InitFromProject(addTabHeight=legacyGeometry)
-                self.resultsDock.SetResults(savedResults)
+                if not preserveResults:
+                    self.resultsDock.SetResults(savedResults)
+                    if savedResults and not self.resultsDock.expanded:
+                        self.resultsDock.Toggle()
             self.AnotherFileOpened(self.fileparts.FullFilePathExtension('.si'))
             self.Drawing.stateMachine.Nothing()
             self.history.Event('read project')
@@ -1252,35 +1270,43 @@ class SignalIntegrityApp(tk.Frame):
         if self.readOnly and self.saveBlockedByArgs:
             messagebox.showerror('Save Project','A read-only project opened with arguments cannot be saved.')
             return False
+        saveResults=False
         if self.resultsDock.results:
             saveResults=messagebox.askyesnocancel('Save Results','Save the calculation results with the project?')
             if saveResults is None:
                 return False
+
+        message=InformationMessage(self,'Saving Project','Saving Project - please wait')
+        try:
+            message.protocol('WM_DELETE_WINDOW',lambda:None)
             if saveResults:
                 from SignalIntegrity.App.ResultPersistence import EncodeResults
                 try:
                     results=self.resultsDock.results
                     savedResults=EncodeResults(results[0] if len(results)==1 else results)
                 except (TypeError,ValueError) as error:
+                    message.destroy()
+                    message=None
                     messagebox.showerror('Save Results',str(error))
                     return False
             else:
                 savedResults=''
             SignalIntegrity.App.Project['SavedResults']=savedResults
-        else:
-            SignalIntegrity.App.Project['SavedResults']=''
-        self.Drawing.stateMachine.Nothing()
-        self.fileparts=FileParts(filename)
-        os.chdir(self.fileparts.AbsoluteFilePath())
-        self.fileparts=FileParts(filename)
-        SignalIntegrity.App.Project['GeometryIncludesTabs']=True
-        SignalIntegrity.App.Project.Write(self,filename)
-        self.dirtyBeforeResults=False
-        filename=ConvertFileNameToRelativePath(filename)
-        self.AnotherFileOpened(filename)
-        self.SetTitle()
-        self.MakeReadOnlyDoer.Activate(not self.readOnly)
-        self.statusbar.set('Project Saved')
+            self.Drawing.stateMachine.Nothing()
+            self.fileparts=FileParts(filename)
+            os.chdir(self.fileparts.AbsoluteFilePath())
+            self.fileparts=FileParts(filename)
+            SignalIntegrity.App.Project['GeometryIncludesTabs']=True
+            SignalIntegrity.App.Project.Write(self,filename)
+            self.dirtyBeforeResults=False
+            filename=ConvertFileNameToRelativePath(filename)
+            self.AnotherFileOpened(filename)
+            self.SetTitle()
+            self.MakeReadOnlyDoer.Activate(not self.readOnly)
+            self.statusbar.set('Project Saved')
+        finally:
+            if message is not None:
+                message.destroy()
         return True
 
     def onSaveProject(self):
@@ -1655,7 +1681,9 @@ class SignalIntegrityApp(tk.Frame):
         self.statusbar.set('Calculation Complete')
         return sp
 
+    @CalculationCommand
     def onCalculateSParameters(self):
+        self.BeginCalculation()
         self.Drawing.stateMachine.Nothing()
         if self.CalculateSParametersFromNetworkAnalyzerModelDoer.active:
             sp=self.networkanalyzersimulator.Simulate(SParameters=True)
@@ -1737,6 +1765,7 @@ class SignalIntegrityApp(tk.Frame):
         self.PrintProgress(iteration)
         return
 
+    @CalculationCommand
     def onRLGC(self):
         self.Drawing.stateMachine.Nothing()
         import SignalIntegrity.Lib as si
@@ -1798,8 +1827,10 @@ class SignalIntegrityApp(tk.Frame):
                 self.calculationPropertiesDialog=CalculationPropertiesDialog(self)
         self.calculationPropertiesDialog.grab_set()
 
+    @CalculationCommand
     def onSimulate(self,TransferMatricesOnly=False):
         from SignalIntegrity.App.ConfigurationProperty import ConfigurationError
+        self.BeginCalculation()
         self.Drawing.stateMachine.Nothing()
         try:
             if self.SimulateNetworkAnalyzerModelDoer.active:
@@ -1811,8 +1842,10 @@ class SignalIntegrityApp(tk.Frame):
             self.statusbar.set('Calculation Failed')
             messagebox.showerror('Configuration',str(error),parent=self.root)
 
+    @CalculationCommand
     def onVirtualProbe(self,TransferMatricesOnly=False):
         from SignalIntegrity.App.ConfigurationProperty import ConfigurationError
+        self.BeginCalculation()
         self.Drawing.stateMachine.Nothing()
         if not self.CheckEquations(): return None
         try:
@@ -1822,13 +1855,16 @@ class SignalIntegrityApp(tk.Frame):
             messagebox.showerror('Configuration',str(error),parent=self.root)
 
 
+    @CalculationCommand
     def onTransferParameters(self):
         if self.SimulateDoer.active:
             self.onSimulate(TransferMatricesOnly=True)
         elif self.VirtualProbeDoer.active:
             self.onVirtualProbe(TransferMatricesOnly=True)
 
+    @CalculationCommand
     def onDeembed(self):
+        self.BeginCalculation()
         self.Drawing.stateMachine.Nothing()
         netList=self.Drawing.schematic.NetList().Text()
         if not self.CheckEquations(): return None
@@ -1867,7 +1903,9 @@ class SignalIntegrityApp(tk.Frame):
         self.RecordResult(Result('de-embed',{'unknown names':unknownNames,'s-parameters':sp,
             'file names':fileNames,'variables':SignalIntegrity.App.Project['Variables'].Dictionary()}))
 
+    @CalculationCommand
     def onCalculate(self):
+        self.BeginCalculation()
         self.Drawing.stateMachine.Nothing()
         self.Drawing.DrawSchematic()
         self.pendingResults=[]
@@ -1897,18 +1935,59 @@ class SignalIntegrityApp(tk.Frame):
         else:
             self.InstallResults([result])
 
+    @contextmanager
+    def CalculationInteraction(self):
+        if self.calculationDepth:
+            self.calculationDepth+=1
+            try:
+                yield
+            finally:
+                self.calculationDepth-=1
+            return
+        doers=[(value,value.uiEnabled) for value in vars(self).values() if isinstance(value,Doer)]
+        menuStates=[(index,self.mainMenu.entrycget(index,'state'))
+                    for index in range(self.mainMenu.index('end')+1)
+                    if self.mainMenu.type(index)=='cascade']
+        widgets=(self.pageTabs,self.pageTabSpace)
+        bindtags=[widget.bindtags() for widget in widgets]
+        stateMachine=self.Drawing.stateMachine
+        self.calculationDepth=1
+        try:
+            for doer,_ in doers:
+                doer.SetUIEnabled(False)
+            for index,_ in menuStates:
+                self.mainMenu.entryconfigure(index,state='disabled')
+            for widget in widgets:
+                widget.bindtags(('CalculationBlocked',))
+            stateMachine.BeginCalculating()
+            try:
+                yield
+            finally:
+                stateMachine.EndCalculating()
+        finally:
+            for widget,tags in zip(widgets,bindtags):
+                widget.bindtags(tags)
+            for index,state in menuStates:
+                self.mainMenu.entryconfigure(index,state=state)
+            for doer,enabled in doers:
+                doer.SetUIEnabled(enabled)
+            self.calculationDepth=0
+
+    def BeginCalculation(self):
+        if self.pendingResults is None:
+            self.ClearResults()
+
+    def ClearResults(self):
+        self.simulator.DeleteDialogs()
+        self.resultsDock.Clear()
+        SignalIntegrity.App.Project['SavedResults']=''
+
     def InstallResults(self,results):
-        if not self.readOnly:
-            self.dirtyBeforeResults=self.ProjectChanged()
         self.resultsDock.Clear()
         self.resultsDock.SetResults(results)
         if results and not self.resultsDock.expanded:
             self.resultsDock.Toggle()
         SignalIntegrity.App.Project['SavedResults']=''
-        if not self.readOnly:
-            status=self.statusbar.label.cget('text')
-            self.SetReadOnly(True)
-            self.statusbar.set('%s',status)
 
     def onSParameterViewer(self):
         import SignalIntegrity.Lib as si
@@ -2188,6 +2267,8 @@ class SignalIntegrityApp(tk.Frame):
         return True
 
     def onClosing(self):
+        if self.calculationDepth:
+            return
         if self.CheckSaveCurrentProject():
             self.root.withdraw()
             self.root.destroy()
@@ -2263,7 +2344,9 @@ class SignalIntegrityApp(tk.Frame):
         self.statusbar.set('Calculation Complete')
         return cal
 
+    @CalculationCommand
     def onCalculateErrorTerms(self):
+        self.BeginCalculation()
         self.calibration=self.CalculateErrorTerms()
         if self.calibration is not None:
             self.RecordResult(Result('error terms',{'error terms':self.calibration,
