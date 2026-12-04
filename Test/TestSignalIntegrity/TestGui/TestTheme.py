@@ -846,6 +846,90 @@ class TestTheme(unittest.TestCase):
         finally:
             dialog.destroy()
 
+    def test_variables_dialog_shift_selection_moves_and_deletes_as_a_group(self):
+        self.root.deiconify()
+        parent, variables, dialog = self.makeVariablesDialog(
+            tuple((name, 'float', str(index), False)
+                  for index, name in enumerate(('a', 'b', 'c', 'd', 'e'))))
+        try:
+            parent.pack()
+            self.root.update()
+            dialog.deiconify()
+            dialog.geometry('900x450')
+            self.root.update()
+            def click(index, state=0, column='name'):
+                dialog.tree.see(str(index))
+                self.root.update()
+                x, y, width, height = dialog.tree.bbox(str(index), column)
+                dialog.tree.event_generate('<ButtonPress-1>', x=x+width//2, y=y+height//2, state=state)
+                dialog.tree.event_generate('<ButtonRelease-1>', x=x+width//2, y=y+height//2, state=state)
+                self.root.update()
+
+            click(1)
+            visible = variables[3]['Visible']
+            click(3, state=1, column='visible')
+            self.assertEqual(dialog.SelectedIndices(), [1, 2, 3])
+            self.assertEqual(variables[3]['Visible'], visible)
+            self.assertEqual(str(dialog.editButton.cget('state')), 'disabled')
+            self.assertEqual(str(dialog.browseButton.cget('state')), 'disabled')
+            self.assertEqual(str(dialog.deleteButton.cget('state')), 'normal')
+            with patch.object(dialog, 'onEditVariable') as edit:
+                dialog.tree.focus_force()
+                self.root.update()
+                dialog.editButton.invoke()
+                dialog.tree.event_generate('<Control-e>')
+                edit.assert_not_called()
+            dialog.tree.event_generate('<Return>')
+            self.assertIsNone(dialog.cellEditor)
+
+            dialog.tree.event_generate('<Control-Up>')
+            self.assertEqual([v['Name'] for v in variables], ['b', 'c', 'd', 'a', 'e'])
+            self.assertEqual(dialog.SelectedIndices(), [0, 1, 2])
+            self.assertEqual(str(dialog.upButton.cget('state')), 'disabled')
+            dialog.downButton.invoke()
+            self.assertEqual([v['Name'] for v in variables], ['a', 'b', 'c', 'd', 'e'])
+            self.assertEqual(dialog.SelectedIndices(), [1, 2, 3])
+            dialog.tree.event_generate('<Delete>')
+            self.assertEqual([v['Name'] for v in variables], ['a', 'e'])
+            self.assertEqual(dialog.SelectedIndices(), [1])
+            parent.Drawing.DrawSchematic.assert_called_once()
+        finally:
+            dialog.destroy()
+
+    def test_variables_dialog_noncontiguous_moves_and_duplicate_deletion(self):
+        parent, variables, dialog = self.makeVariablesDialog(
+            (('dup', 'float', '1', False), ('dup', 'float', '2', False),
+             ('item', 'float', '3', False), ('tail', 'float', '4', False),
+             ('last', 'float', '5', False)))
+        references = [{'Value': '=dup'}, {'Value': '=item'}]
+        parent.Drawing.schematic.CircuitDevices.return_value = [
+            SimpleNamespace(propertiesList=[], variablesList=references)]
+        try:
+            dialog.SelectIndices([1, 3])
+            dialog.upButton.invoke()
+            self.assertEqual([v['Value'] for v in variables], ['2', '1', '4', '3', '5'])
+            self.assertEqual(dialog.SelectedIndices(), [0, 2])
+            dialog.downButton.invoke()
+            self.assertEqual([v['Value'] for v in variables], ['1', '2', '3', '4', '5'])
+            self.assertEqual(dialog.SelectedIndices(), [1, 3])
+            dialog.SelectIndices([0, 4])
+            self.assertEqual(str(dialog.upButton.cget('state')), 'disabled')
+            self.assertEqual(str(dialog.downButton.cget('state')), 'disabled')
+            dialog.SelectIndices([0, 2])
+            dialog.deleteButton.invoke()
+            self.assertEqual([v['Name'] for v in variables], ['dup', 'tail', 'last'])
+            self.assertEqual(references, [{'Value': '=dup'}, {'Value': '3'}])
+            dialog.Select(0)
+            dialog.deleteButton.invoke()
+            self.assertEqual(references[0]['Value'], '2')
+            dialog.SelectIndices([0, 1])
+            dialog.deleteButton.invoke()
+            self.assertEqual(variables, [])
+            self.assertEqual(dialog.SelectedIndices(), [])
+            self.assertEqual(str(dialog.deleteButton.cget('state')), 'disabled')
+        finally:
+            dialog.destroy()
+
     def test_variables_dialog_edits_output_variables_and_toggles_visibility_in_the_table(self):
         self.apply('Dark')
         self.root.deiconify()
@@ -933,6 +1017,7 @@ class TestTheme(unittest.TestCase):
         dialog=None
         try:
             self.root.tk.call('tk','scaling',2.0*96.0/72.0)
+            displayScale=float(self.root.tk.call('tk','scaling'))/(96.0/72.0)
             _ConfigureNativeX11FileDialogResize(self.root)
             dialog=tk.Toplevel(self.root,class_='TkFDialog')
             content=tk.Frame(dialog,width=320,height=180)
@@ -940,9 +1025,9 @@ class TestTheme(unittest.TestCase):
             dialog.pack_propagate(False)
             dialog.geometry('320x180+100+100')
             self.root.update_idletasks()
-            expectedWidth=min(round(dialog.winfo_reqwidth()*2.0),
+            expectedWidth=min(round(dialog.winfo_reqwidth()*displayScale),
                               self.root.winfo_screenwidth()-80)
-            expectedHeight=min(round(dialog.winfo_reqheight()*2.0),
+            expectedHeight=min(round(dialog.winfo_reqheight()*displayScale),
                                self.root.winfo_screenheight()-80)
             exposedSizes=[]
             dialog.bind('<Expose>',lambda event: exposedSizes.append(

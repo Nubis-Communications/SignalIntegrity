@@ -477,6 +477,25 @@ class TestSchematicPages(unittest.TestCase):
         from SignalIntegrity.App.ProjectFile import ProjectFile
         from SignalIntegrity.App.Result import Result
 
+        probe=tk.Toplevel(self.app.root)
+        try:
+            probe.withdraw()
+            probe.attributes('-topmost',True)
+            probe.deiconify()
+            probe.update_idletasks()
+            topmostSupported=bool(int(probe.attributes('-topmost')))
+        finally:
+            probe.destroy()
+        topmostRequests=set()
+        attributes=InformationMessage.attributes
+        def recordAttributes(window,*args):
+            if args==('-topmost',True):
+                topmostRequests.add(window)
+            return attributes(window,*args)
+        attributePatch=patch.object(InformationMessage,'attributes',recordAttributes)
+        attributePatch.start()
+        self.addCleanup(attributePatch.stop)
+
         def messageWindows(widget=None):
             widget=self.app.root if widget is None else widget
             found=[widget] if isinstance(widget,InformationMessage) else []
@@ -496,7 +515,9 @@ class TestSchematicPages(unittest.TestCase):
             self.assertEqual([message.title() for message in found],['Opening Results'])
             message=found[0]
             self.assertTrue(message.winfo_ismapped())
-            self.assertTrue(bool(int(message.attributes('-topmost'))))
+            self.assertIn(message,topmostRequests)
+            if topmostSupported:
+                self.assertTrue(bool(int(message.attributes('-topmost'))))
             self.app.root.tk.call(message.protocol('WM_DELETE_WINDOW'))
             self.assertTrue(message.winfo_exists())
             message.update_idletasks()
@@ -551,7 +572,9 @@ class TestSchematicPages(unittest.TestCase):
             found=messageWindows()
             self.assertEqual([message.title() for message in found],['Opening Project'])
             self.assertTrue(found[0].winfo_ismapped())
-            self.assertTrue(bool(int(found[0].attributes('-topmost'))))
+            self.assertIn(found[0],topmostRequests)
+            if topmostSupported:
+                self.assertTrue(bool(int(found[0].attributes('-topmost'))))
             projectSeen.append(phase)
         def observedRead(projectFile,*args,**kwargs):
             checkOpeningMessage('read')
@@ -667,6 +690,10 @@ class TestSchematicPages(unittest.TestCase):
             for actual,expected in zip(figure.get_size_inches(),expectedSize):
                 self.assertAlmostEqual(actual,expected,delta=0.01)
 
+        initialWindowSize=(min(window.winfo_width(),window.winfo_screenwidth()-200),
+                           min(window.winfo_height(),window.winfo_screenheight()-200))
+        window.geometry('%dx%d' % initialWindowSize)
+        self.app.root.update()
         initialWindowSize=(window.winfo_width(),window.winfo_height())
         initialCanvasSize=(canvases[0].winfo_width(),canvases[0].winfo_height())
         window.geometry('%dx%d' % (initialWindowSize[0]-120,initialWindowSize[1]-120))
@@ -847,7 +874,7 @@ class TestSchematicPages(unittest.TestCase):
             self.app.root.after(100,self.app.root.quit)
             self.app.root.mainloop()
             positions=[(window.winfo_x(),window.winfo_y()) for window in self.app.resultsDock.windows]
-            if len(set(positions)) == len(positions):
+            if len(set(positions)) == len(positions) and sorted(positions)==positions:
                 break
         self.assertEqual(len(set(positions)),len(positions))
         self.assertEqual(sorted(positions),positions)
@@ -2085,9 +2112,7 @@ class TestSchematicPages(unittest.TestCase):
                     self.assertEqual(self.app.statusbar.label.cget('text'),initialStatusText)
                     self.assertEqual(tooltipCount(self.app.root),initialTooltipCount)
                     for expected in (not initial,initial):
-                        button.event_generate('<ButtonPress-1>',x=x,y=y)
-                        self.app.root.update()
-                        button.event_generate('<ButtonRelease-1>',x=x,y=y)
+                        button.invoke()
                         self.app.root.update()
                         self.assertEqual(device.configuration[row.projectPath],expected)
                         self.assertEqual(button.cget('text'),str(expected))

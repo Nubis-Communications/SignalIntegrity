@@ -135,9 +135,9 @@ class VariablesDialog(PropertiesDialog):
 
         self.addButton=ToolButton('edit-add-2.gif',self.onAddVariable,'Add variable (Insert)')
         self.editButton=ToolButton('edit-3.gif',lambda: self.onSelected(self.onEditVariable),'Edit variable properties (Ctrl+E)')
-        self.deleteButton=ToolButton('edit-delete-6.gif',lambda: self.onSelected(self.onDeleteVariable),'Delete variable (Delete)')
-        self.upButton=ToolButton('up.gif',lambda: self.onSelected(self.onUpVariable),'Move up (Ctrl+Up)')
-        self.downButton=ToolButton('down.gif',lambda: self.onSelected(self.onDownVariable),'Move down (Ctrl+Down)')
+        self.deleteButton=ToolButton('edit-delete-6.gif',self.onDeleteSelected,'Delete selected variables (Delete)')
+        self.upButton=ToolButton('up.gif',lambda: self.MoveSelected(-1),'Move selected variables up (Ctrl+Up)')
+        self.downButton=ToolButton('down.gif',lambda: self.MoveSelected(1),'Move selected variables down (Ctrl+Down)')
         self.browseButton=ToolButton('browse-file.gif',lambda: self.onSelected(self.onFileBrowse),'Browse for file')
 
         if self.isWaveformProcessor:
@@ -153,7 +153,7 @@ class VariablesDialog(PropertiesDialog):
         self.treeStyle=ttk.Style(self)
         self.treeFont=tkfont.nametofont('TkDefaultFont')
         self.UpdateStyle()
-        self.tree=ttk.Treeview(tableFrame,columns=self.columns,show='headings',selectmode='browse',style='Variables.Treeview')
+        self.tree=ttk.Treeview(tableFrame,columns=self.columns,show='headings',selectmode='extended',style='Variables.Treeview')
         scrollbar=ttk.Scrollbar(tableFrame,orient=tk.VERTICAL,command=self.tree.yview)
         self.tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side=tk.RIGHT,fill=tk.Y)
@@ -168,11 +168,11 @@ class VariablesDialog(PropertiesDialog):
         for key in ('<Return>','<KP_Enter>','<F2>'):
             self.tree.bind(key,lambda event: self.onSelected(self.BeginCellEdit) or 'break')
         self.tree.bind('<space>',lambda event: self.onSelected(self.onPropertyVisible) or 'break')
-        self.tree.bind('<Delete>',lambda event: self.onSelected(self.onDeleteVariable) or 'break')
+        self.tree.bind('<Delete>',lambda event: self.onDeleteSelected() or 'break')
         self.tree.bind('<Insert>',lambda event: self.onAddVariable() or 'break')
         self.tree.bind('<Control-e>',lambda event: self.onSelected(self.onEditVariable) or 'break')
-        self.tree.bind('<Control-Up>',lambda event: self.onSelected(self.onUpVariable) or 'break')
-        self.tree.bind('<Control-Down>',lambda event: self.onSelected(self.onDownVariable) or 'break')
+        self.tree.bind('<Control-Up>',lambda event: self.MoveSelected(-1) or 'break')
+        self.tree.bind('<Control-Down>',lambda event: self.MoveSelected(1) or 'break')
 
         self.DrawVariables()
         if len(self.project) > 0:
@@ -202,7 +202,7 @@ class VariablesDialog(PropertiesDialog):
     def DrawVariables(self):
         """refreshes the table rows from the variables (no widgets are created per variable)"""
         self.CancelCellEdit()
-        selected=self.SelectedIndex()
+        selected=self.SelectedIndices()
         self.tree.delete(*self.tree.get_children())
         rows=[self.RowValues(variable) for variable in self.project]
         for v,values in enumerate(rows):
@@ -215,8 +215,8 @@ class VariablesDialog(PropertiesDialog):
                         [self.treeFont.measure(str(values[c])) for values in rows])
             width=min(longest,self.treeFont.measure('0')*self.maxColumnChars[column])+pad
             self.tree.column(column,width=width,minwidth=pad)
-        if selected is not None and len(rows) > 0:
-            self.Select(min(selected,len(rows)-1))
+        if selected and rows:
+            self.SelectIndices(sorted(set(min(v,len(rows)-1) for v in selected)))
         self.UpdateButtons()
 
     def RefreshRow(self,v):
@@ -224,38 +224,50 @@ class VariablesDialog(PropertiesDialog):
         self.UpdateButtons()
 
     def SelectedIndex(self):
-        selection=self.tree.selection()
-        return int(selection[0]) if selection else None
+        selection=self.SelectedIndices()
+        return selection[0] if selection else None
+
+    def SelectedIndices(self):
+        return sorted(int(item) for item in self.tree.selection())
 
     def Select(self,v):
-        iid=str(v)
-        self.tree.selection_set(iid)
-        self.tree.focus(iid)
-        self.tree.see(iid)
+        self.SelectIndices([v])
+
+    def SelectIndices(self,indices):
+        items=[str(v) for v in indices]
+        self.tree.selection_set(*items)
+        if items:
+            self.tree.focus(items[-1])
+            self.tree.see(items[-1])
         self.UpdateButtons()
 
     def onSelected(self,action):
-        v=self.SelectedIndex()
-        if v is not None:
-            action(v)
+        selection=self.SelectedIndices()
+        if len(selection)==1:
+            action(selection[0])
 
     def UpdateButtons(self):
-        v=self.SelectedIndex()
-        selected=v is not None
-        for button,active in ((self.editButton,selected),
+        selection=self.SelectedIndices()
+        selected=bool(selection)
+        single=len(selection)==1
+        for button,active in ((self.editButton,single),
                               (self.deleteButton,selected),
-                              (self.upButton,selected and v > 0),
-                              (self.downButton,selected and v < len(self.project)-1),
-                              (self.browseButton,selected and self.project[v]['Type']=='file')):
+                              (self.upButton,selected and selection[0] > 0),
+                              (self.downButton,selected and selection[-1] < len(self.project)-1),
+                              (self.browseButton,single and self.project[selection[0]]['Type']=='file')):
             button.toolbarElement.Activate(active)
 
     def onTreeClick(self,event):
+        if event.state & 0x5:
+            return
         if self.tree.identify_region(event.x,event.y) == 'cell' and self.tree.identify_column(event.x) == '#1':
             row=self.tree.identify_row(event.y)
             if row:
                 self.onPropertyVisible(int(row))
 
     def onTreeDoubleClick(self,event):
+        if event.state & 0x5 or len(self.SelectedIndices()) > 1:
+            return 'break'
         if self.tree.identify_region(event.x,event.y) != 'cell':
             return
         row=self.tree.identify_row(event.y)
@@ -398,19 +410,15 @@ class VariablesDialog(PropertiesDialog):
         self.DrawVariables()
         self.top.Drawing.DrawSchematic()
 
-    def onUpVariable(self,v):
-        variable=copy.deepcopy(self.project[v])
-        del self.project[v]
-        self.project.insert(max(v-1,0),variable)
+    def MoveSelected(self,direction):
+        selection=self.SelectedIndices()
+        if not selection or (direction < 0 and selection[0]==0) or (
+                direction > 0 and selection[-1]==len(self.project)-1):
+            return
+        for v in selection if direction < 0 else reversed(selection):
+            self.project.insert(v+direction,self.project.pop(v))
         self.DrawVariables()
-        self.Select(max(v-1,0))
-
-    def onDownVariable(self,v):
-        variable=copy.deepcopy(self.project[v])
-        del self.project[v]
-        self.project.insert(min(v+1,len(self.project)),variable)
-        self.DrawVariables()
-        self.Select(min(v+1,len(self.project)-1))
+        self.SelectIndices([v+direction for v in selection])
 
     def onVariableEntered(self, v, previousValue):
         if not self.systemVariables:
@@ -446,20 +454,26 @@ class VariablesDialog(PropertiesDialog):
         variablePropertyDialog = VariablePropertyDialog(self, self.project[v], self.top)
         variablePropertyDialog.grab_set()
 
-    def onDeleteVariable(self, v):
-        variableName=self.project[v]['Name']
-        value=self.project[v]['Value']
-        totalThisVariable=sum([1 if variable['Name']==variableName else 0 for variable in self.project])
-        if totalThisVariable == 1:
-            for device in self.top.Drawing.schematic.CircuitDevices():
-                for prop in device.propertiesList:
-                    if prop['Value']==('='+variableName):
-                        prop.SetValueFromString(value)
-                for variable in device.variablesList:
-                    if variable['Value']==('='+variableName):
-                        variable['Value']=value
-        del self.project[v]
+    def onDeleteSelected(self):
+        selection=self.SelectedIndices()
+        if not selection:
+            return
+        for v in reversed(selection):
+            variableName=self.project[v]['Name']
+            value=self.project[v]['Value']
+            totalThisVariable=sum([1 if variable['Name']==variableName else 0 for variable in self.project])
+            if totalThisVariable == 1:
+                for device in self.top.Drawing.schematic.CircuitDevices():
+                    for prop in device.propertiesList:
+                        if prop['Value']==('='+variableName):
+                            prop.SetValueFromString(value)
+                    for variable in device.variablesList:
+                        if variable['Value']==('='+variableName):
+                            variable['Value']=value
+            del self.project[v]
         self.DrawVariables()
+        if self.project:
+            self.Select(min(selection[0],len(self.project)-1))
         self.top.Drawing.DrawSchematic()
 
     def onPropertyVisible(self, v):
