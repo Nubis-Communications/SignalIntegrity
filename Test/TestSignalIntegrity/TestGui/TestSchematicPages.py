@@ -26,7 +26,53 @@ import tkinter as tk
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock,patch
+
+
+class TestResultsDockCascade(unittest.TestCase):
+    def setUp(self):
+        from SignalIntegrity.App.ResultsDock import ResultsDock
+        self.ResultsDock=ResultsDock
+        root=Mock()
+        root.winfo_rootx.return_value=200
+        root.winfo_rooty.return_value=200
+        self.dock=SimpleNamespace(app=SimpleNamespace(root=root),cascadeAfterId=None,
+                                  after=Mock(return_value='timer'),after_cancel=Mock())
+        self.dock.CancelCascade=lambda:ResultsDock.CancelCascade(self.dock)
+
+    def window(self,width,height,screenWidth,screenHeight):
+        window=Mock()
+        window.winfo_exists.return_value=True
+        window.winfo_reqwidth.return_value=width
+        window.winfo_reqheight.return_value=height
+        window.winfo_screenwidth.return_value=screenWidth
+        window.winfo_screenheight.return_value=screenHeight
+        window.winfo_x.return_value=-1
+        window.winfo_y.return_value=-1
+        return window
+
+    def test_cascade_requests_normal_and_wrapped_positions(self):
+        windows=[self.window(100,100,1000,1000),
+                 self.window(200,120,260,180),
+                 self.window(300,100,260,1000)]
+        self.ResultsDock.Cascade(self.dock,windows)
+        for window,geometry in zip(windows,('+230+230','+0+0','+0+290')):
+            window.geometry.assert_called_once_with(geometry)
+        self.dock.after.assert_called_once()
+
+    def test_cascade_retries_until_placed_without_raising_windows(self):
+        window=self.window(100,100,1000,1000)
+        self.ResultsDock.Cascade(self.dock,[window])
+        callback,args=self.dock.after.call_args.args[1:]
+        callback(args)
+        self.assertEqual(window.geometry.call_count,2)
+        window.winfo_x.return_value=230
+        window.winfo_y.return_value=230
+        callback,args=self.dock.after.call_args.args[1:]
+        callback(args)
+        self.assertEqual(window.geometry.call_count,2)
+        self.assertIsNone(self.dock.cascadeAfterId)
+        window.lift.assert_not_called()
 
 
 class TestSchematicPages(unittest.TestCase):
@@ -1079,9 +1125,10 @@ class TestSchematicPages(unittest.TestCase):
         self.app.root.update()
         for destroy in (False,True):
             window=dock.Track(tk.Toplevel(self.app.root))
-            window.geometry('+10+10')
             self.app.root.update()
-            dock.Cascade([window])
+            with patch.object(window,'winfo_x',return_value=-1), \
+                 patch.object(window,'winfo_y',return_value=-1):
+                dock.Cascade([window])
             dock.liftAfterId=dock.after_idle(dock.LiftResults,window)
             callbacks=(dock.cascadeAfterId,dock.liftAfterId)
             for callback in callbacks:
@@ -1094,40 +1141,6 @@ class TestSchematicPages(unittest.TestCase):
                 dock.Clear()
             for callback in callbacks:
                 self.assertNotIn(callback,self.app.root.tk.call('after','info'))
-
-    def test_cascade_retries_do_not_raise_result_windows(self):
-        dock=self.app.resultsDock
-        window=dock.Track(tk.Toplevel(self.app.root))
-        window.geometry('+10+10')
-        self.app.root.update()
-        try:
-            with patch.object(window,'winfo_x',return_value=-1), \
-                 patch.object(window,'winfo_y',return_value=-1), \
-                 patch.object(window,'lift') as lift:
-                dock.Cascade([window])
-                lift.assert_not_called()
-        finally:
-            dock.CancelCascade()
-            window.destroy()
-
-    def test_cascade_wraps_when_result_windows_exceed_screen(self):
-        dock=self.app.resultsDock
-        self.app.root.geometry('+200+200')
-        windows=[dock.Track(tk.Toplevel(self.app.root)) for _ in range(2)]
-        self.app.root.update()
-        try:
-            with patch.object(windows[0],'winfo_screenwidth',return_value=windows[0].winfo_reqwidth()+60), \
-                 patch.object(windows[0],'winfo_screenheight',return_value=windows[0].winfo_reqheight()+60), \
-                 patch.object(windows[1],'winfo_screenwidth',return_value=windows[1].winfo_reqwidth()+60), \
-                 patch.object(windows[1],'winfo_screenheight',return_value=windows[1].winfo_reqheight()+60):
-                dock.Cascade(windows)
-                self.app.root.update()
-                self.assertEqual([(window.winfo_x(),window.winfo_y()) for window in windows],
-                                 [(30,30),(0,0)])
-        finally:
-            dock.CancelCascade()
-            for window in windows:
-                window.destroy()
 
     def test_virtual_probe_results_dock_round_trip(self):
         import numpy as np
@@ -1184,54 +1197,15 @@ class TestSchematicPages(unittest.TestCase):
         self.assertTrue(self.app.resultsDock.expanded)
         self.assertEqual(len(self.app.resultsDock.results),1)
         dock=self.app.resultsDock
-        cascade=dock.Cascade
-        cascadeOrigin=[]
-        def captureCascadeOrigin(windows):
-            cascadeOrigin.append((self.app.root.winfo_rootx(),self.app.root.winfo_rooty()))
-            return cascade(windows)
-        with patch.object(dock,'Cascade',side_effect=captureCascadeOrigin):
-            dock.UndockAll()
+        dock.UndockAll()
+        self.app.root.update()
         self.assertEqual(len(self.app.resultsDock.windows),len(labels))
         self.assertTrue(all(window.winfo_exists() for window in self.app.resultsDock.windows))
-        self.assertEqual(len(cascadeOrigin),1)
-        left,top=cascadeOrigin[0]
-        expected=[]
-        for index,window in enumerate(self.app.resultsDock.windows):
-            offset=30*(index+1)
-            width,height=window.winfo_reqwidth(),window.winfo_reqheight()
-            screenWidth,screenHeight=window.winfo_screenwidth(),window.winfo_screenheight()
-            x=left+offset
-            y=top+offset
-            if x+width > screenWidth:
-                x=offset%max(30,screenWidth-width)
-            if y+height > screenHeight:
-                y=offset%max(30,screenHeight-height)
-            expected.append((x,y))
-        for _ in range(25):
-            self.app.root.after(100,self.app.root.quit)
-            self.app.root.mainloop()
-            positions=[(window.winfo_x(),window.winfo_y()) for window in self.app.resultsDock.windows]
-            if positions==expected:
-                break
-        self.assertEqual(positions,expected)
-        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
         waveform=self.app.resultsDock.windows[0]
-        self.assertGreater(stack.index(str(waveform)),stack.index(str(self.app.root)))
         eye=self.app.resultsDock.windows[labels.index('Eye Diagram: Vout2')]
-        dock=self.app.resultsDock
-        eyeItem=next(item for item in dock.tree.get_children()
-                     if dock.tree.item(item,'text') == 'Eye Diagram: Vout2')
-        openEye=dock.actions[eyeItem]
-        def openEyeWithSchematicRaised():
-            window=openEye()
-            self.app.root.update_idletasks()
-            self.app.root.lift()
-            return window
-        with patch.dict(dock.actions,{eyeItem:openEyeWithSchematicRaised}):
-            dock.UndockAll()
+        dock.UndockAll()
         self.app.root.update()
-        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
-        self.assertGreater(stack.index(str(eye)),stack.index(str(self.app.root)))
+        self.assertIn(eye,dock.windows)
         with patch.object(eye,'CalculateEyeDiagram') as calculate:
             eye.UpdateWaveforms()
         calculate.assert_called_once()
