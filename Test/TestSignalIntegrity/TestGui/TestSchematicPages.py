@@ -128,6 +128,16 @@ class TestSchematicPages(unittest.TestCase):
              patch('tkinter.simpledialog.askstring',return_value='Imported'):
             self.app.onAddSchematicPageFromProject()
 
+    def test_project_picture_is_available_from_view_menu_not_toolbar(self):
+        doer=self.app.ViewPictureDoer
+        self.assertIsNone(doer.toolBarElement)
+        self.assertIsNotNone(self.app.AddImageAnnotationDoer.toolBarElement)
+        menu=doer.menuElement.menu
+        self.assertEqual(doer.menuElement.label,'View Embedded Picture')
+        with patch.object(doer,'command') as viewPicture:
+            menu.invoke('View Embedded Picture')
+        viewPicture.assert_called_once_with()
+
     def test_annotation_placement_alpha_resize_export_and_history(self):
         import SignalIntegrity.App
         from PIL import Image,ImageTk

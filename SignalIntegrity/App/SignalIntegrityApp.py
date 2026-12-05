@@ -318,7 +318,7 @@ class SignalIntegrityApp(tk.Frame):
         self.ZoomOutDoer.AddMenuElement(ViewMenu,label='Zoom Out',underline=5)
         self.PanDoer.AddMenuElement(ViewMenu,label='Pan',underline=0)
         ViewMenu.add_separator()
-        self.ViewPictureDoer.AddMenuElement(ViewMenu,label='View Picture',underline=0)
+        self.ViewPictureDoer.AddMenuElement(ViewMenu,label='View Embedded Picture',underline=0)
         self.showResultsDock=tk.BooleanVar(master=self,value=True)
         ViewMenu.add_checkbutton(label='View Docked Results',variable=self.showResultsDock,
                                  command=self.onViewDockedResults)
@@ -398,8 +398,6 @@ class SignalIntegrityApp(tk.Frame):
         tk.Frame(ToolBarFrame,height=2,bd=2,relief=tk.RAISED).pack(side=tk.LEFT,fill=tk.X,padx=5,pady=5)
         self.VariablesDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'variables-view.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.EquationsDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'equations-view.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
-        tk.Frame(ToolBarFrame,height=2,bd=2,relief=tk.RAISED).pack(side=tk.LEFT,fill=tk.X,padx=5,pady=5)
-        self.ViewPictureDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'photo.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         tk.Frame(ToolBarFrame,height=2,bd=2,relief=tk.RAISED).pack(side=tk.LEFT,fill=tk.X,padx=5,pady=5)
         self.HelpDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'help-contents-5.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
         self.ControlHelpDoer.AddToolBarElement(ToolBarFrame,iconfile=iconsdir+'help-3.gif').Pack(side=tk.LEFT,fill=tk.NONE,expand=tk.NO)
