@@ -1183,10 +1183,18 @@ class TestSchematicPages(unittest.TestCase):
         self.assertFalse(self.app.ReadOnly())
         self.assertTrue(self.app.resultsDock.expanded)
         self.assertEqual(len(self.app.resultsDock.results),1)
-        self.app.resultsDock.UndockAll()
+        dock=self.app.resultsDock
+        cascade=dock.Cascade
+        cascadeOrigin=[]
+        def captureCascadeOrigin(windows):
+            cascadeOrigin.append((self.app.root.winfo_rootx(),self.app.root.winfo_rooty()))
+            return cascade(windows)
+        with patch.object(dock,'Cascade',side_effect=captureCascadeOrigin):
+            dock.UndockAll()
         self.assertEqual(len(self.app.resultsDock.windows),len(labels))
         self.assertTrue(all(window.winfo_exists() for window in self.app.resultsDock.windows))
-        left,top=self.app.root.winfo_rootx(),self.app.root.winfo_rooty()
+        self.assertEqual(len(cascadeOrigin),1)
+        left,top=cascadeOrigin[0]
         expected=[]
         for index,window in enumerate(self.app.resultsDock.windows):
             offset=30*(index+1)
