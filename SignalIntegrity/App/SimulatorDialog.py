@@ -34,8 +34,15 @@ from SignalIntegrity.Lib.Test.TestHelpers import PlotTikZ
 import SignalIntegrity.App.Project
 
 import math
-from matplotlib.transforms import nonsingular
 from numpy import mean,std
+
+def _expandEqualLimits(value):
+    expander=0.05
+    value=float(value)
+    if not math.isfinite(value) or abs(value) < (1e6 / 1e-15) * sys.float_info.min:
+        return -expander,expander
+    expansion=expander*abs(value)
+    return value-expansion,value+expansion
 
 class SimulatorDialog(tk.Toplevel):
     def __init__(self, parent):
@@ -224,7 +231,7 @@ class SimulatorDialog(tk.Toplevel):
         if lower is None and upper is None:
             return
         if lower is not None and lower == upper:
-            lower,upper=nonsingular(lower,upper,expander=0.05)
+            lower,upper=_expandEqualLimits(lower)
         setLimits(lower,upper)
 
     def PlotWaveformsFrequencyContent(self,density=False):

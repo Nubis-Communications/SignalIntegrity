@@ -90,6 +90,7 @@ from TestRoutineWriter import *
 from TestSenseResistorInductance import *
 from TestSeries import *
 from TestSimulator import *
+from TestSimulatorDialog import *
 #from TestSimulatorNumericParser import *
 from TestSources import *
 from TestSParameterEnforcements import *
