@@ -54,7 +54,8 @@ class TestAnnotations(unittest.TestCase):
         project['Drawing.Schematic.Annotations']=[annotation]
         drawing=Drawing.__new__(Drawing)
         drawing.parent=Mock()
-        drawing.parent.ReadOnly.return_value=False
+        drawing.root=drawing.parent
+        drawing.root.ReadOnly.return_value=False
         drawing.schematic=Mock()
         drawing.schematic.deviceList=[]
         drawing.schematic.DevicePinConnectedList.return_value=[]
