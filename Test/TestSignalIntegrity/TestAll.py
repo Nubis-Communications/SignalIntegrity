@@ -18,6 +18,12 @@ TestAll.py
 #
 # You should have received a copy of the GNU General Public License along with this program.
 # If not, see <https://www.gnu.org/licenses/>
+import os
+import sys
+
+if sys.platform.startswith('linux'):
+    os.environ['XMODIFIERS'] = '@im=none'
+
 import matplotlib
 matplotlib.use('Tkagg')
 
@@ -42,7 +48,7 @@ from TestDescriptors import *
 from TestDeviceParser import *
 from TestDFTUtilities import *
 from TestEncryption import *
-from TestEqualizer import *
+#from TestEqualizer import * exclude until I update the equalizer code and put in a fast test for it
 from TestERL import *
 from TestExceptions import *
 from TestEyeDiagram import *

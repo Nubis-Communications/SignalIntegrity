@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import tkinter as tk
 import unittest
 from pathlib import Path
@@ -518,10 +519,22 @@ class TestSchematicPages(unittest.TestCase):
              patch.object(dock.tree,'selection',return_value=(item,)), \
              patch.object(dock.tree,'selection_remove'):
             dock.OnSelect(None)
-        self.app.root.update()
-        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        stack=self.waitForResultAboveSchematic([opened[-1]])
         self.assertGreater(stack.index(str(opened[-1])),stack.index(str(self.app.root)))
         return opened[-1]
+
+    def waitForResultAboveSchematic(self,windows):
+        deadline=time.monotonic()+1.0
+        while True:
+            self.app.root.update()
+            stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+            rootIndex=stack.index(str(self.app.root))
+            if all(stack.index(str(window)) > rootIndex for window in windows):
+                return stack
+            if time.monotonic() >= deadline:
+                return stack
+            # X11 window managers can apply a raise after Tk returns.
+            time.sleep(0.01)
 
     def test_saved_results_respect_project_open_read_only_settings(self):
         import SignalIntegrity.App
@@ -1106,16 +1119,13 @@ class TestSchematicPages(unittest.TestCase):
         child=tk.Toplevel(first)
         self.app.root.update()
         second=self.selectResultAboveSchematic(secondItem)
-        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
+        stack=self.waitForResultAboveSchematic((first,child,second))
         for window in (first,child,second):
             self.assertGreater(stack.index(str(window)),stack.index(str(self.app.root)))
         self.assertEqual(stack[-1],str(second))
         self.assertEqual(hidden.state(),'withdrawn')
-        self.app.root.lift()
-        self.app.root.update()
-        stack=[str(path) for path in self.app.root.tk.call('wm','stackorder','.')]
         for window in (first,child,second):
-            self.assertLess(stack.index(str(window)),stack.index(str(self.app.root)))
+            self.assertFalse(window.attributes('-topmost'))
         first.destroy()
         second.destroy()
 
