@@ -48,7 +48,7 @@ from TestDescriptors import *
 from TestDeviceParser import *
 from TestDFTUtilities import *
 from TestEncryption import *
-#from TestEqualizer import * exclude until I update the equalizer code and put in a fast test for it
+from TestEqualizer import *
 from TestERL import *
 from TestExceptions import *
 from TestEyeDiagram import *
