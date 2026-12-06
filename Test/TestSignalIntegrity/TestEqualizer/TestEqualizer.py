@@ -84,7 +84,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
                              .5+1.e-7)
 
     def disableSchematicTraining(self,schematic):
-        for device in schematic.deviceList:
+        for device in schematic.CircuitDevices():
             for variable in device.variablesList:
                 if variable['Name'] in ('train_equalizer','train_sample_time'):
                     variable['Value']='False'
@@ -104,7 +104,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 symbolIndex=np.floor(start+np.arange(td.K)/sps-phase+.5).astype(int)
                 desired=symbols[5+symbolIndex]
                 normalized=desired+.25*symbols[4+symbolIndex]
-                raw=(normalized-.12)*.2+.05*1.2
+                raw=(normalized-.12)*.2+.05
                 waveform=si.td.wf.Waveform(td,raw.tolist())
                 output=self.applyDfe(
                     waveform,baud_rate=baud,levels=2,amplitude=2.,
@@ -115,7 +115,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 removed=td.K-len(output)
                 retained=symbolIndex[removed:]
                 interior=(retained>=symbolIndex[0]+5)&(retained<symbolIndex[-1]-4)
-                np.testing.assert_allclose(np.asarray(output)[interior],desired[removed:][interior],atol=2.e-14)
+                np.testing.assert_allclose(np.asarray(output)[interior],.2*desired[removed:][interior],atol=2.e-14)
                 self.assertDfeAlignedDescriptor(output,td,((-phase)%1)/baud)
                 repeated=self.applyDfe(
                     waveform,baud_rate=baud,levels=2,amplitude=2.,
@@ -134,7 +134,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
             si.td.wf.TimeDescriptor(-1.e-9,4096,100.e9),
             np.repeat(rng.choice([-.5,.5],1024),4).tolist())
         settings=dict(train_equalizer='False',baud_rate=25.e9,levels=2,amplitude=.4,
-                      GDC_input=-3.,GDC2_input=-1.,ffe_taps_input='[.2, 1, -.1]',
+                      GDC_input=-3.,GDC2_input=-1.,ffe_taps_input='[.2, .9, -.1]',
                       num_precursor_taps=1,normalization_offset_input=.03,
                       normalization_scale_input=.7,bias_input=.05,
                       sample_time_input=.625/25.e9)
@@ -146,11 +146,11 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 preDfe=self.equalize(trimmed,dfe_taps_input='[]',**settings)['output_waveform_1']
                 result=self.equalize(trimmed,dfe_taps_input='[.2]',**settings)
                 self.assertEqual(result['sample_time_output'],settings['sample_time_input'])
-                ffeVoltage=(np.asarray(preDfe)/.2-.05)*.7+.03*1.1
+                ffeVoltage=np.asarray(preDfe)-.05*.7+.03
                 actual=self.applyDfe(
                     si.td.wf.Waveform(preDfe.td.DelayBy(-settings['sample_time_input']),
                                       ffeVoltage.tolist()),
-                    baud_rate=25.e9,levels=2,amplitude=.4,ffe_taps_input='[.2, 1, -.1]',
+                    baud_rate=25.e9,levels=2,amplitude=.4,
                     dfe_taps_input='[.2]',normalization_offset_input=.03,
                     normalization_scale_input=.7,bias_input=.05,
                     sample_time_input=result['sample_time_output'])
@@ -304,10 +304,10 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 output=self.applyDfe(waveform,baud_rate=25.e9,levels=2,amplitude=2.,
                                      dfe_taps_input=taps,normalization_offset_input=.1,
                                      normalization_scale_input=.2,bias_input=.05)
-                np.testing.assert_allclose(output,[1.05]*8,rtol=0.,atol=3.e-16)
+                np.testing.assert_allclose(output,[.21]*8,rtol=0.,atol=3.e-16)
         for parameters in [{'baud_rate':0.},{'levels':1},{'amplitude':0.},
                            {'dfe_taps_input':'[True]'},{'dfe_taps_input':'invalid'},
-                           {'dfe_taps_input':[np.inf]},{'ffe_taps_input':'[]'},
+                           {'dfe_taps_input':[np.inf]},
                            {'normalization_scale_input':0.},{'bias_input':np.nan},
                            {'sample_time_input':np.inf},
                            {'train_sample_time':'maybe'}, {'train_sample_time':1},
@@ -338,7 +338,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 os.path.join(self.projectDirectory,'TestEqualizer.si')))
             self.disableSchematicTraining(app.Drawing.schematic)
             siapp.Project['CalculationProperties.FrequencyPoints']=212
-            byRef={device['ref'].GetValue():device for device in app.Drawing.schematic.deviceList
+            byRef={device['ref'].GetValue():device for device in app.Drawing.schematic.CircuitDevices()
                    if device['ref'] is not None}
             variables=siapp.Project['Variables']
             taps=ast.literal_eval(variables.VariableByName('ffe_taps').Value())
@@ -387,7 +387,8 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 clocks.append(result['sample_time_output'])
                 self.assertEqual(result['sample_time_output'],args['sample_time_input'])
             if script == self.dfeScript:
-                self.assertEqual(args['sample_time_input'],clocks[-1])
+                self.assertEqual(args['sample_time_input'],
+                                 float(siapp.Project['Variables'].VariableByName('sample_time').Value()))
                 records.append((si.td.wf.Waveform(args['input_waveform_1']),
                                 si.td.wf.Waveform(result['output_waveform_1'])))
             return result
@@ -399,10 +400,10 @@ class TestBlindEqualizerScript(unittest.TestCase):
             siapp.Preferences['Calculation.Processing.StopOnConvergence']=False
             self.assertTrue(app.OpenProjectFile(
                 os.path.join(self.projectDirectory,'TestEqualizer.si')))
-            byRef={device['ref'].GetValue():device for device in app.Drawing.schematic.deviceList
+            byRef={device['ref'].GetValue():device for device in app.Drawing.schematic.CircuitDevices()
                    if device['ref'] is not None}
             byRef['WFP1']['element_state']['Value']=''
-            for name,value in [('ffe_taps','[0.05,1,-0.1]'),('dfe_taps','[0.15,0.05]'),
+            for name,value in [('ffe_taps','[0.1,1,-0.1]'),('dfe_taps','[0.15,0.05]'),
                                ('num_precursor_taps','1')]:
                 siapp.Project['Variables'].VariableByName(name)['Value']=value
             for ref in ('Vo2','Vo3'):
@@ -414,7 +415,9 @@ class TestBlindEqualizerScript(unittest.TestCase):
                          for line in text if line.startswith('connect ')]
             self.assertIn({('DFE','1'),('FFE','2')},connections)
             self.assertIn({('O2','1'),('DFE','2')},connections)
-            self.assertIn({('FFE','1'),('CTLE','2')},connections)
+            self.assertIn({('CTLE','2'),('AGCControl','1'),('AGC','1')},connections)
+            self.assertIn({('AGC','2'),('RXADC','1')},connections)
+            self.assertIn({('RXADC','2'),('FFE','1')},connections)
             systemChanges=[]
             update=app.Drawing.schematic.UpdateDependentWaveforms
 
@@ -479,7 +482,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
     def equalize(self,waveform,**parameters):
         from SignalIntegrity.Lib.TimeDomain.Waveform.DependentWaveform import DependentWaveform
 
-        namespace=dict(self.defaults,input_waveform_1=waveform,train_equalizer='True')
+        namespace=dict(self.defaults,input_waveform_1=waveform,train_equalizer='True',iteration=0)
         namespace.update(parameters)
         return DependentWaveform.EvaluateTransformFunctionSafely(
             self.script,namespace,{'output_waveform_1':None,'equalizer_result':None,
@@ -500,8 +503,8 @@ class TestBlindEqualizerScript(unittest.TestCase):
                                  np.linspace(-1.,1.,32).tolist())
         with patch('scipy.optimize.minimize',side_effect=AssertionError('training called')), \
              patch('scipy.optimize.lsq_linear',side_effect=AssertionError('training called')):
-            for ffe,dfe,delay in [('2','0',.25),(2.,0.,-.75),
-                                  ([2.],[0.],3.25),('[2.]','[0.]',.25)]:
+            for ffe,dfe,delay in [('1','0',.25),(1.,0.,-.75),
+                                  ([1.],[0.],3.25),('[1.]','[0.]',.25)]:
                 with self.subTest(ffe=ffe,dfe=dfe,delay=delay):
                     result=self.equalize(
                         waveform,train_equalizer='False',baud_rate=25.e9,levels=2,
@@ -510,21 +513,21 @@ class TestBlindEqualizerScript(unittest.TestCase):
                         GDC_choices='unused',GDC2_choices='unused',
                         normalization_offset_input=.1,normalization_scale_input=2.,
                         bias_input=.2,sample_time_input=delay/25.e9)
-                    size=1 << (len(waveform)+1024-1).bit_length()
+                    padding=1024
+                    size=1 << (len(waveform)+2*padding-1).bit_length()
                     frequencies=np.fft.rfftfreq(size,1/waveform.td.Fs)
                     ctle=CTLE([0.],-7.,-2.,10.e9,25.e9/80,10.e9,25.e9)
                     response=ctle._Evaluate(frequencies)
                     response[-1]=response[-1].real
-                    filtered=np.fft.irfft(np.fft.rfft(waveform,size)*response,size)[:len(waveform)]
+                    reflected=np.pad(waveform,(padding,size-len(waveform)-padding),mode='reflect')
+                    filtered=np.fft.irfft(np.fft.rfft(reflected)*response,size)[padding:padding+len(waveform)]
                     np.testing.assert_array_equal(result['output_waveform_1'],
-                                                  (filtered-.1)/2.*2.+.2)
+                                                  filtered-.1+.4)
                     self.assertAlignedDescriptor(result['output_waveform_1'],waveform.td,.25/25.e9)
                     self.assertEqual(result['GDC_output'],-7.)
                     self.assertEqual(result['GDC2_output'],-2.)
-                    self.assertEqual(ast.literal_eval(result['ffe_taps_input']),[2.])
-                    self.assertEqual(ast.literal_eval(result['dfe_taps_input']),[0.])
-                    self.assertEqual(result['ffe_taps_output'],result['ffe_taps_input'])
-                    self.assertEqual(result['dfe_taps_output'],result['dfe_taps_input'])
+                    self.assertEqual(ast.literal_eval(result['ffe_taps_output']),[1.])
+                    self.assertEqual(ast.literal_eval(result['dfe_taps_output']),[0.])
                     self.assertEqual(result['bias_output'],.2)
                     self.assertAlmostEqual(result['sample_time_output']*25.e9,.25,places=13)
                     self.assertEqual(result['normalization_offset_output'],.1)
@@ -556,7 +559,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
         waveform=si.td.wf.Waveform(si.td.wf.TimeDescriptor(0.,64,100.e9),0.)
         for parameters in [
                 {'train_equalizer':'not a boolean'}, {'train_equalizer':1},
-                {'ffe_taps_input':'not a list'}, {'ffe_taps_input':'[]'},
+                {'ffe_taps_input':'not a list'}, {'ffe_taps_input':'[]'}, {'ffe_taps_input':'[2]'},
                 {'ffe_taps_input':'[True]'}, {'ffe_taps_input':'[[1]]'},
                 {'dfe_taps_input':[np.inf]}, {'ffe_taps_input':[1+2j]},
                 {'normalization_scale_input':0.}, {'normalization_offset_input':np.nan},
@@ -590,8 +593,9 @@ class TestBlindEqualizerScript(unittest.TestCase):
             app=SignalIntegrityAppHeadless()
             self.assertTrue(app.OpenProjectFile(
                 os.path.join(self.projectDirectory,'TestEqualizer.si'),writable=True))
-            processor=next(device for device in app.Drawing.schematic.deviceList
-                           if isinstance(device,DeviceWaveformProcessorVariable))
+            processor=next(device for device in app.Drawing.schematic.CircuitDevices()
+                           if isinstance(device,DeviceWaveformProcessorVariable)
+                           and device['ref'].GetValue() == 'WFP1')
             parameters=dict(train_equalizer='True',baud_rate='25000000000',levels='2',
                             GDC_choices='[-10]',GDC2_choices='[-3]',num_ffe_taps='5',
                             num_precursor_taps='2',num_dfe_taps='2')
@@ -606,7 +610,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
             self.assertLess(delay,1/25.e9)
             self.assertAlignedDescriptor(trained,waveform.td,delay)
             self.assertTrue(any(ast.literal_eval(byName['dfe_taps_output'].Value())))
-            for stem in ['ffe_taps','dfe_taps','GDC','GDC2','normalization_offset',
+            for stem in ['ffe_taps','dfe_taps','GDC','GDC2','agc_gain','normalization_offset',
                          'normalization_scale','bias','sample_time']:
                 byName[stem+'_input']['Value']=byName[stem+'_output'].Value()
             byName['train_equalizer']['Value']='False'
@@ -620,8 +624,9 @@ class TestBlindEqualizerScript(unittest.TestCase):
                     app.SaveProjectToFile(filename)
                     restored=SignalIntegrityAppHeadless()
                     self.assertTrue(restored.OpenProjectFile(filename))
-                    processor=next(device for device in restored.Drawing.schematic.deviceList
-                                   if isinstance(device,DeviceWaveformProcessorVariable))
+                    processor=next(device for device in restored.Drawing.schematic.CircuitDevices()
+                                   if isinstance(device,DeviceWaveformProcessorVariable)
+                                   and device['ref'].GetValue() == 'WFP1')
                     frozen=processor.Waveforms()[0]
                     with patch('scipy.optimize.minimize',side_effect=AssertionError('training called')), \
                          patch('scipy.optimize.lsq_linear',side_effect=AssertionError('training called')):
@@ -650,7 +655,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
             siapp.Preferences['Calculation.Processing.StopOnConvergence']=False
             self.assertTrue(app.OpenProjectFile(
                 os.path.join(self.projectDirectory,'TestEqualizer.si')))
-            processor=next(device for device in app.Drawing.schematic.deviceList
+            processor=next(device for device in app.Drawing.schematic.CircuitDevices()
                            if isinstance(device,DeviceWaveformProcessorVariable)
                            and device['ref'].GetValue() == 'WFP1')
             byName={variable['Name']:variable for variable in processor.variablesList}
@@ -674,7 +679,9 @@ class TestBlindEqualizerScript(unittest.TestCase):
         output=result['output_waveform_1']
         metrics=result['equalizer_result']
         self.assertEqual(len(metrics['ctle_candidates']),44)
-        winner=min(metrics['ctle_candidates'],key=lambda item:item['validation_mse'])
+        refined=[candidate for candidate in metrics['ctle_candidates'] if candidate['refined']]
+        self.assertEqual(len(refined),3)
+        winner=min(refined,key=lambda item:item['total_mse'])
         self.assertEqual((metrics['GDC'],metrics['GDC2']),(winner['GDC'],winner['GDC2']))
         self.assertEqual(metrics['validation_mse'],winner['validation_mse'])
         self.assertLessEqual(max(abs(tap) for tap in metrics['dfe']),.3+1.e-12)
@@ -692,7 +699,8 @@ class TestBlindEqualizerScript(unittest.TestCase):
         symbols=np.arange(int(.75*len(waveform)/sps),
                           last_symbol-1)+metrics['phase_ui']
         values=np.interp(symbols*sps+delay*waveform.td.Fs-first,np.arange(len(output)),output)
-        alphabet=np.linspace(-.5,.5,self.defaults['levels'])
+        alphabet=np.linspace(-1.,1.,self.defaults['levels'])
+        alphabet*=metrics['normalization_scale']/np.sqrt(np.mean(alphabet**2))
         errors=np.min(np.abs(values[:,None]-alphabet),axis=1)
         self.assertLess(np.mean(errors**2)/(alphabet[1]-alphabet[0])**2,.025)
         self.assertGreater(np.std(errors),1.e-4)
@@ -718,7 +726,8 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 n=np.arange(3000,4800)
                 sampleDelay=result['sample_time_output']
                 recovered=np.interp((n+phase)*sps+sampleDelay*waveform.td.Fs-first,np.arange(len(output)),output)
-                alphabet=np.linspace(-.5,.5,levels)
+                alphabet=np.linspace(-1.,1.,levels)
+                alphabet*=result['equalizer_result']['normalization_scale']/np.sqrt(np.mean(alphabet**2))
                 decisions=np.argmin(abs(recovered[:,None]-alphabet),axis=1)
                 bestError=1.
                 for delay in range(-7,8):
@@ -751,8 +760,11 @@ class TestBlindEqualizerScript(unittest.TestCase):
         winner=min(independent,key=lambda item:item['validation_mse'])
         self.assertEqual((metrics['GDC'],metrics['GDC2']),(winner['GDC'],winner['GDC2']))
         self.assertAlmostEqual(metrics['validation_mse'],winner['validation_mse'],places=12)
+        refined=[candidate for candidate in metrics['ctle_candidates'] if candidate['refined']]
+        self.assertEqual(len(refined),3)
         for candidate,fit in zip(metrics['ctle_candidates'],independent):
-            self.assertAlmostEqual(candidate['validation_mse'],fit['validation_mse'],places=12)
+            if candidate['refined']:
+                self.assertAlmostEqual(candidate['validation_mse'],fit['validation_mse'],places=12)
         self.assertEqual(metrics['gdc_db'],metrics['GDC'])
         self.assertEqual(metrics['gdc2_db'],metrics['GDC2'])
         self.assertEqual(result['GDC_output'],metrics['gdc_db'])
@@ -822,7 +834,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
             self.assertTrue(app.OpenProjectFile(
                 os.path.join(self.projectDirectory,'TestEqualizer.si')))
             self.disableSchematicTraining(app.Drawing.schematic)
-            next(device for device in app.Drawing.schematic.deviceList
+            next(device for device in app.Drawing.schematic.CircuitDevices()
                  if device['ref'].GetValue() == 'WFP1')['element_state']['Value']=''
             with patch.object(DependentWaveform,'EvaluateTransformFunctionSafely',
                               side_effect=capture):
@@ -880,13 +892,16 @@ class TestBlindEqualizerScript(unittest.TestCase):
         first=128+len(fit['ffe'])-precursors-1+len(fit['dfe'])
         last=int((len(waveform)-1)/sps)-precursors-1
         symbols=np.arange(first,last)
-        ntrain=min(8192,len(symbols)//2)
-        positions=(symbols[ntrain:ntrain+min(4096,len(symbols)-ntrain)]+fit['phase_ui'])*sps
+        ntrain=fit['training_ui']
+        positions=(symbols[ntrain:ntrain+fit['validation_ui']]+fit['phase_ui'])*sps
         positions=positions[len(fit['dfe']):]
         fraction=positions%1
         interpolation=np.sqrt(np.mean(np.abs(
             (1-fraction[:,None])+fraction[:,None]*np.exp(1j*omega))**2,axis=0))
-        density=np.asarray(noise.Values())*np.abs(transfer*ffe)*interpolation
+        adc_rms=.4/(2*np.sqrt(2.))/10**((6.02*6.3+1.76)/20)
+        adc_density=adc_rms/np.sqrt(100.e9)
+        density=np.sqrt((np.asarray(noise.Values())*np.abs(transfer)*fit['agc_gain'])**2
+                        +adc_density**2)*np.abs(ffe)*interpolation
         filtered=SpectralDensity(noise.FrequencyList(),density.tolist(),noise.Keven)
         alphabet=np.linspace(-1.,1.,levels)
         alphabet/=np.sqrt(np.mean(alphabet**2))
@@ -917,7 +932,10 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 self.assertAlmostEqual(fit['noise_mse']/expected,1.,places=10)
                 self.assertAlmostEqual(fit['total_mse'],
                                        fit['validation_mse']+expected,places=12)
-                self.assertAlmostEqual(fit['output_noise_rms'],np.sqrt(expected)*.4/(levels-1),places=12)
+                alphabet=np.linspace(-1.,1.,levels)
+                spacing=(alphabet[1]-alphabet[0])/np.sqrt(np.mean(alphabet**2))
+                self.assertAlmostEqual(fit['output_noise_rms'],
+                                       np.sqrt(expected)*spacing*fit['normalization_scale'],places=12)
                 candidate=fit['ctle_candidates'][0]
                 self.assertEqual(candidate['total_mse'],fit['total_mse'])
 
@@ -932,7 +950,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
         parameters=dict(baud_rate=25.e9,levels=2,GDC_choices='[-7]',GDC2_choices='[0]',
                         num_ffe_taps=3,num_precursor_taps=1,num_dfe_taps=0)
         baseline=self.equalize(waveform,**parameters)
-        for consider,noise in [(False,object()),(True,SpectralDensity(frequency,[0.]*129))]:
+        for consider,noise in [(False,object())]:
             with self.subTest(consider_noise=consider):
                 result=self.equalize(waveform,consider_noise=consider,input_noise_1=noise,**parameters)
                 np.testing.assert_array_equal(result['output_waveform_1'],baseline['output_waveform_1'])
@@ -940,6 +958,9 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 for name in ('ffe','dfe','GDC','GDC2','sample_time','validation_mse','total_mse'):
                     self.assertEqual(result['equalizer_result'][name],baseline['equalizer_result'][name])
                 self.assertEqual(result['equalizer_result']['noise_mse'],0.)
+        adcOnly=self.equalize(waveform,consider_noise=True,
+                              input_noise_1=SpectralDensity(frequency,[0.]*129),**parameters)
+        self.assertGreater(adcOnly['equalizer_result']['noise_mse'],0.)
 
     def testNoiseAwareTrainingReducesTotalError(self):
         import numpy as np
@@ -976,7 +997,7 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 {'input_noise_1':SpectralDensity([0.,25.e9,50.e9],[0.,np.nan,0.])},
                 {'input_noise_1':SpectralDensity([0.,25.e9,50.e9],[0.,1.j,0.])},
                 {'input_noise_1':SpectralDensity([0.,1.e9,50.e9],[0.,0.,0.])},
-                {'input_noise_1':SpectralDensity([0.,60.e9],[0.,0.])}]:
+                {'input_noise_1':SpectralDensity([0.,60.e9],[0.,1.])}]:
             with self.subTest(parameters=parameters):
                 settings=dict(baud_rate=25.e9,levels=2,consider_noise=True,
                               GDC_choices='[0]',GDC2_choices='[0]',num_ffe_taps=3,
@@ -984,6 +1005,95 @@ class TestBlindEqualizerScript(unittest.TestCase):
                 settings.update(parameters)
                 with self.assertRaises(SignalIntegrityExceptionDependentWaveform):
                     self.equalize(waveform,**settings)
+
+    def testTrainingAndValidationUseSeparateBoundedSegments(self):
+        import numpy as np
+        from SignalIntegrity.Lib.Exception import SignalIntegrityExceptionDependentWaveform
+        from SignalIntegrity.Lib.TimeDomain.Waveform.DependentWaveform import DependentWaveform
+
+        symbols=np.random.default_rng(102).choice([-.5,.5],3000)
+        samples=np.repeat(np.convolve(symbols,[.2,1.,.3]),4)
+        waveform=si.td.wf.Waveform(si.td.wf.TimeDescriptor(0.,len(samples),100.e9),
+                                   samples.tolist())
+        settings=dict(self.defaults,input_waveform_1=waveform,iteration=0,train_equalizer=True,
+                      baud_rate=25.e9,levels=2,GDC_choices='[0]',GDC2_choices='[0]',
+                      num_ffe_taps=3,num_precursor_taps=1,num_dfe_taps=1,
+                      training_ui=512,validation_ui=256)
+        script=(self.script+'\ntrain_symbols_result = symbol_indices[:ntrain].copy()\n'
+                'valid_symbols_result = symbol_indices[ntrain:ntrain+nvalid].copy()\n')
+        result=DependentWaveform.EvaluateTransformFunctionSafely(
+            script,settings,{'train_symbols_result':None,'valid_symbols_result':None,
+                             'equalizer_result':None,'output_waveform_1':None})
+        train=result['train_symbols_result']
+        valid=result['valid_symbols_result']
+        self.assertEqual((len(train),len(valid)),(512,256))
+        self.assertEqual(valid[0],train[-1]+1)
+        self.assertEqual((result['equalizer_result']['training_ui'],
+                          result['equalizer_result']['validation_ui']),(512,256))
+        self.assertEqual(len(result['output_waveform_1']),len(waveform))
+        for limits in [(255,256),(512,127),(0,256),(512,0)]:
+            with self.subTest(limits=limits):
+                with self.assertRaises(SignalIntegrityExceptionDependentWaveform):
+                    self.equalize(waveform,**dict(settings,training_ui=limits[0],
+                                                   validation_ui=limits[1]))
+
+    def testTrainingSchematicRunsWithAgcAndAdcNoise(self):
+        import sys
+        import numpy as np
+        import SignalIntegrity.App as siapp
+        from unittest.mock import patch
+        from SignalIntegrity.App.SignalIntegrityAppHeadless import SignalIntegrityAppHeadless
+        from SignalIntegrity.Lib.TimeDomain.Waveform.DependentWaveform import DependentWaveform
+
+        self.addCleanup(os.chdir,os.getcwd())
+        self.addCleanup(setattr,sys,'path',sys.path[:])
+        evaluate=DependentWaveform.EvaluateTransformFunctionSafely
+        trained=[]
+        agc=[]
+        dfeNoise=[]
+
+        def capture(script,args,outputs):
+            requested=dict(outputs)
+            if 'WFP3_in1' in args:
+                requested['equalizer_result']=None
+            result=evaluate(script,args,requested)
+            if 'WFP3_in1' in args:
+                trained.append((args['iteration'],result['equalizer_result']))
+            if 'AGCControl_in1' in args:
+                agc.append((np.ptp(args['input_waveform_1']),result['agc_gain_output']))
+            if 'DFE_in1' in args:
+                dfeNoise.append(np.asarray(args['input_noise_1']).copy())
+            return result
+
+        with patch.object(siapp,'Project',getattr(siapp,'Project',None),create=True), \
+             patch.object(siapp,'Preferences',getattr(siapp,'Preferences',None),create=True):
+            app=SignalIntegrityAppHeadless()
+            siapp.Preferences['Cache.CacheResults']=False
+            self.assertTrue(app.OpenProjectFile(os.path.join(self.projectDirectory,'TestEqualizer.si')))
+            variables=siapp.Project['Variables']
+            for name,value in [('training_ui','512'),('validation_ui','256'),
+                               ('num_ffe_taps','5'),('num_precursor_taps','2'),
+                               ('adc_enob','3.0')]:
+                variables.VariableByName(name)['Value']=value
+            byRef={d['ref'].GetValue():d for d in app.Drawing.schematic.CircuitDevices()
+                   if d['ref'] is not None}
+            with patch.object(DependentWaveform,'EvaluateTransformFunctionSafely',side_effect=capture):
+                result=app.Simulate()
+                self.assertIn('output waveforms',result)
+                self.assertTrue(trained[0][1]['trained'])
+                self.assertGreater(len(trained),1)
+                self.assertTrue(all(not fit['trained'] for _,fit in trained[1:]))
+                self.assertEqual((trained[0][1]['training_ui'],trained[0][1]['validation_ui']),
+                                 (512,256))
+                self.assertGreater(trained[0][1]['noise_mse'],0.)
+                self.assertAlmostEqual(agc[-1][0]*agc[-1][1],.4,places=12)
+                withAdc=dfeNoise[-1]
+                variables.VariableByName('train')['Value']='False'
+                byRef['RXADC'].configuration['Enable']=False
+                result=app.Simulate()
+                self.assertIn('output waveforms',result)
+                withoutAdc=dfeNoise[-1]
+                self.assertGreater(np.linalg.norm(withAdc),np.linalg.norm(withoutAdc))
 
 
 if __name__ == "__main__":
