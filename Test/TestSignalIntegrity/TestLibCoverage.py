@@ -20,9 +20,12 @@ TestLibCoverage.py
 # If not, see <https://www.gnu.org/licenses/>
 
 import importlib
+import ntpath
 import os
+import posixpath
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import SignalIntegrity.Lib.Exception as si_exceptions
@@ -140,8 +143,12 @@ class TestLibCoverage(unittest.TestCase):
         self.assertTrue(MangleableFileName('capture.S12P'))
         self.assertFalse(MangleableFileName('capture.sxp'))
         self.assertEqual(MangledFileName('capture.txt'), '')
-        self.assertEqual(MangledFileName(r'Z:\t4_ic_files\foo.s3p'),
-                         '#z#t4_ic_files#foo.s3p')
+        with patch.object(file_name_mangling, 'os', SimpleNamespace(path=ntpath)):
+            self.assertEqual(MangledFileName(r'Z:\t4_ic_files\foo.s3p'),
+                             '#z#t4_ic_files#foo.s3p')
+        with patch.object(file_name_mangling, 'os', SimpleNamespace(path=posixpath)):
+            self.assertEqual(MangledFileName('/t4_ic_files/foo.s3p'),
+                             '##t4_ic_files#foo.s3p')
         with patch('SignalIntegrity.Lib.FileNameMangling.MangleableFileName',
                    return_value=True):
             self.assertEqual(MangledFileName(''), '')
