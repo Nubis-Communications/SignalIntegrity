@@ -61,6 +61,7 @@ from TestHeaders import *
 from TestHiRes import *
 from TestImpedanceProfile import *
 from TestIXT import *
+from TestLibCoverage import *
 from TestImpulseResponseFilter import *
 from TestFrequencyResponseFilter import *
 from TestLaplace import *

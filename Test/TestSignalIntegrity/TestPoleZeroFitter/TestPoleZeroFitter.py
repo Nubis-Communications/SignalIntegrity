@@ -18,8 +18,11 @@ TestPoleZeroFitter.py
 # You should have received a copy of the GNU General Public License along with this program.
 # If not, see <https://www.gnu.org/licenses/>
 import unittest
-
 import os
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import numpy as np
 import SignalIntegrity.Lib as si
 from SignalIntegrity.Utilities.PZ.PZ import PZ_Fitter
 
@@ -233,6 +236,23 @@ class TestPoleZeroFitterTest(unittest.TestCase,
               'lambda_multiplier': 2.0,
               'tolerance': 1e-06,
               'max_frequency_multiplier': 5}
+    def fakePoleZeroFit(self,results):
+        fit=Mock()
+        fit.Solve.return_value=None
+        fit.PrintResults.return_value=None
+        fit.WriteResultsToFile.return_value=fit
+        fit.WriteGoalToFile.return_value=fit
+        fit.Results.return_value=results
+        fit.fF.return_value=np.ones(2,dtype=complex)
+        fit.m_a=np.zeros(1)
+        fit.m_mse=0.
+        fit.mul=1.e9
+        fit.num_zero_pairs=1
+        fit.num_pole_pairs=1
+        fit.ccm=SimpleNamespace(why='test',_IterationsTaken=1,_Mse=0.,
+                                _FilteredLogLambdaTracker=[],
+                                _FilteredLogMseTracker=[])
+        return fit
     def testAAAWrongIterations(self):
         args=self.baselineArgs()
         args['iterations']='garbage'
@@ -329,3 +349,105 @@ class TestPoleZeroFitterTest(unittest.TestCase,
             sys.argv=['PZ.py']
             PZ_Main()
             print (cme.message)
+
+    def testPZPlotResultUsesNonWindowsAxes(self):
+        fitter=PZ_Fitter.__new__(PZ_Fitter)
+        fitter.args={'verbose':False,'debug':True}
+        fitter.windows=False
+        fitter.plotInitialized=True
+        fitter.skipper=0
+        fitter.skip_amount=1
+        fitter.axs=np.array([[Mock(),Mock()],[Mock(),Mock()]],dtype=object)
+        fitter.fig=Mock()
+        fitter.filteredLogLambdaTracker=[]
+        fitter.filteredLogMseTracker=[]
+        fitter.m_fitter=SimpleNamespace(
+            mul=1.e9,
+            f=[1.,2.],
+            m_y=[[1.+1.j],[2.+1.j]],
+            m_Fa=[[1.+0.j],[2.+0.j]],
+            m_mse=0.,
+            ccm=SimpleNamespace(_IterationsTaken=1,
+                                _FilteredLogDeltaMseTracker=[-2.],
+                                _FilteredLogLambdaTracker=[-1.],
+                                _FilteredLogMseTracker=[-2.]),
+            Results=lambda:[1.,0.,2.*np.pi*10.,1.,2.*np.pi*20.,1.],
+            num_zero_pairs=1,
+            num_pole_pairs=1)
+
+        with patch('matplotlib.get_backend',return_value='agg'):
+            fitter.PlotResult(1)
+
+        fitter.axs[1][1].set_xlim.assert_called_once()
+        fitter.axs[1][1].set_ylim.assert_called_once()
+
+    def testPZMessageRetriesUnicodeOutput(self):
+        fitter=PZ_Fitter.__new__(PZ_Fitter)
+        fitter.args={'verbose':True,'debug':False,'command_line':False}
+        unicode_error=UnicodeEncodeError('ascii','message',0,1,'encoding error')
+
+        with patch('builtins.print',side_effect=[unicode_error,None]) as print_mock:
+            fitter.Message('message')
+
+        self.assertEqual(print_mock.call_count,2)
+
+    def testPZRejectsMalformedCsvAfterHeader(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='w',suffix='.csv',delete=False) as f:
+            f.write('frequency,real,imaginary\n1,1,0\nmalformed\n')
+            filename=f.name
+        try:
+            args=self.baselineArgs()
+            args['filename']=filename
+            with self.assertRaisesRegex(Exception,'could not be opened'):
+                PZ_Fitter(**args)
+        finally:
+            os.remove(filename)
+
+    def testPZDebugWritesSParametersWithoutVoltageTransferFunction(self):
+        args=self.baselineArgs()
+        args['command_line']=True
+        args['output_file']=None
+        args['voltage_transfer_function']=False
+        fit=self.fakePoleZeroFit([1.,0.,2.*np.pi*10.e9,1.,2.*np.pi*20.e9,1.])
+        conversion=Mock(side_effect=lambda frequencies,*unused,**kwargs:
+                        SimpleNamespace(H=np.ones(len(frequencies))))
+        with patch('SignalIntegrity.Utilities.PZ.PZ.PoleZeroLevMar',return_value=fit), \
+                patch('SignalIntegrity.Lib.Fit.PoleZero.QuadraticComplex.TransferFunctionComplexVectorized',
+                      conversion), \
+                patch('builtins.input',return_value='') as input_mock:
+            PZ_Fitter(**args)
+            conversion.assert_called_once()
+            conversion.side_effect=RuntimeError('conversion failed')
+            PZ_Fitter(**args)
+        self.assertEqual(input_mock.call_count,2)
+        self.assertEqual(conversion.call_count,2)
+
+    def testPZResultHandlesInvalidAndOverflowingDampingCalculations(self):
+        args=self.baselineArgs()
+        args['debug']=False
+        args['output_file']=None
+        results=[1.,0.,2.*np.pi*10.e9,1.,2.*np.pi*20.e9,1.]
+        original_sqrt=np.sqrt
+
+        def invalid_sqrt(value):
+            return original_sqrt(value) if value == 2 else np.nan
+
+        def overflowing_sqrt(value):
+            if value == 2:
+                return original_sqrt(value)
+            raise RuntimeWarning('overflow')
+
+        with patch('SignalIntegrity.Utilities.PZ.PZ.PoleZeroLevMar',
+                   return_value=self.fakePoleZeroFit(results)), \
+                patch('SignalIntegrity.Utilities.PZ.PZ.np.sqrt',side_effect=invalid_sqrt):
+            invalid_result=PZ_Fitter(**args)
+        self.assertEqual(invalid_result['zero pair']['list'][0]['wr'],0)
+        self.assertEqual(invalid_result['pole pair']['list'][0]['wr'],0)
+
+        with patch('SignalIntegrity.Utilities.PZ.PZ.PoleZeroLevMar',
+                   return_value=self.fakePoleZeroFit(results)), \
+                patch('SignalIntegrity.Utilities.PZ.PZ.np.sqrt',side_effect=overflowing_sqrt):
+            overflow_result=PZ_Fitter(**args)
+        self.assertEqual(overflow_result['zero pair']['list'][0]['wr'],0)
+        self.assertEqual(overflow_result['pole pair']['list'][0]['wr'],0)

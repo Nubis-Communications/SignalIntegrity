@@ -19,6 +19,7 @@ TestIXT.py
 # If not, see <https://www.gnu.org/licenses/>
 import unittest
 import math
+from unittest.mock import patch
 
 import SignalIntegrity.Lib as si
 import SignalIntegrity.App.SignalIntegrityAppHeadless as siapp
@@ -404,6 +405,66 @@ class TestIXTTest(unittest.TestCase,
             IXT_Calculator.IXT(victim, aggressors, 1., [-1, 8])
         with self.assertRaises(ValueError):
             IXT_Calculator.IXT(victim, aggressors, 1., ['invalid', 8])
+
+    def testIXTSingleFrequencyResponseAndFrequencyLimit(self):
+        from SignalIntegrity.Utilities.IXT.IXT import IXT_Calculator
+
+        victim = si.fd.FrequencyResponse([0., 1., 2.], [1., 1., 1.])
+        aggressor = si.fd.FrequencyResponse([0., 1., 2.], [1., 0.5, 100.])
+
+        result = IXT_Calculator.IXT(victim, aggressor, 1.)
+
+        self.assertAlmostEqual(result, 20. * math.log10(0.5))
+
+    def testIXTDebugPlotsAndPreloadedParameters(self):
+        from SignalIntegrity.Utilities.IXT.IXT import IXT_Calculator
+
+        filename = 'nitro_9-13-24b-tx1_4_HFSS-sig1p0_res.s16p'
+        args = self.IXT_args_for_calculator()
+        args.update({
+            'filename': None,
+            's_parameters': si.sp.SParameterFile(filename),
+            'reference_impedance': [50.] * len(args['single_ended_ports']),
+            'voltage_transfer_function': False,
+            'aggressor_ports': [3, 2, 4, 1],
+            'debug': True,
+        })
+
+        with patch('matplotlib.pyplot.cla'), \
+                patch('matplotlib.pyplot.plot'), \
+                patch('matplotlib.pyplot.xlabel'), \
+                patch('matplotlib.pyplot.ylabel'), \
+                patch('matplotlib.pyplot.legend'), \
+                patch('matplotlib.pyplot.grid'), \
+                patch('matplotlib.pyplot.ylim'), \
+                patch('matplotlib.pyplot.show') as show, \
+                patch('matplotlib.pyplot.savefig') as savefig:
+            args['plot_save'] = ''
+            args['victim_name'] = ''
+            args['aggressor_names'] = []
+            IXT_Calculator(**args)
+            show.assert_called_once()
+
+            args['plot_save'] = 'ixt-plot.png'
+            args['victim_name'] = 'victim'
+            args['aggressor_names'] = ['near', 'far']
+            IXT_Calculator(**args)
+            savefig.assert_called_once_with('ixt-plot.png')
+
+            args['plot_save'] = ''
+            args['aggressor_ports'] = [3, 2]
+            IXT_Calculator(**args)
+            self.assertEqual(show.call_count,2)
+
+    def testIXTCalculationErrorIsReported(self):
+        from SignalIntegrity.Utilities.IXT.IXT import IXT_Calculator
+
+        args = self.IXT_args_for_calculator()
+        args['filename'] = 'nitro_9-13-24b-tx1_4_HFSS-sig1p0_res.s16p'
+        args['voltage_transfer_function'] = False
+        with patch.object(IXT_Calculator, 'IXT', side_effect=ValueError('bad response')):
+            with self.assertRaisesRegex(Exception, 'integrated crosstalk could not be calculated'):
+                IXT_Calculator(**args)
 
 if __name__ == '__main__': # pragma: no cover
     unittest.main()
