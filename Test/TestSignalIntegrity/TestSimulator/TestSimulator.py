@@ -24,6 +24,35 @@ import numpy as np
 import os
 
 class TestTransferMatricesImpulseCache(unittest.TestCase):
+    def testNumpySampleRatesInImpulseResponses(self):
+        frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
+        for sampleRate in (np.float32(16.),np.int32(16)):
+            with self.subTest(sampleRate=sampleRate):
+                matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.],[0.,0.]]
+                                                             for _ in frequencies])
+                expected=matrices.ImpulseResponses(16.)
+                for rates in (sampleRate,[sampleRate,sampleRate]):
+                    matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.],[0.,0.]]
+                                                                 for _ in frequencies])
+                    actual=matrices.ImpulseResponses(rates)
+                    for o in range(2):
+                        for s in range(2):
+                            self.assertEqual(actual[o][s].td,expected[o][s].td)
+                            np.testing.assert_array_equal(actual[o][s],expected[o][s])
+
+    def testWaveformProcessingWithNumpySampleRate(self):
+        frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.]] for _ in frequencies])
+        processor=si.td.f.TransferMatricesProcessor(matrices)
+        reference=si.td.wf.Waveform(si.td.wf.TimeDescriptor(-4.,256,16.),1.)
+        source=si.td.wf.Waveform(si.td.wf.TimeDescriptor(-4.,256,np.float32(16.)),1.)
+        expected=processor.ProcessWaveforms([reference,reference])[0]
+        matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.]] for _ in frequencies])
+        processor=si.td.f.TransferMatricesProcessor(matrices)
+        actual=processor.ProcessWaveforms([source,source])[0]
+        self.assertEqual(actual.td,expected.td)
+        np.testing.assert_allclose(actual,expected)
+
     def testPublicResponsesDoNotExposeCachedValues(self):
         frequencies=si.fd.EvenlySpacedFrequencyList(8.,16)
         matrices=si.fd.TransferMatrices(frequencies,[[[1.,0.]] for _ in frequencies])
@@ -48,6 +77,7 @@ class TestTransferMatricesImpulseCache(unittest.TestCase):
         frequencies=si.fd.EvenlySpacedFrequencyList(10.e9,100)
         descriptor=si.td.wf.TimeDescriptor(-5.e-9,400,40.e9)
         for sampleRates in [[None,None],[40.e9,40.e9],[40.e9,20.e9],
+                            [np.float32(40.e9),np.float32(40.e9)],
                             [descriptor,descriptor]]:
             for timeBeforeZero in [None,1.e-9]:
                 with self.subTest(sampleRates=sampleRates,timeBeforeZero=timeBeforeZero):

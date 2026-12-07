@@ -271,7 +271,7 @@ def from_trc(filename):
             vertScale=descData['VERTICAL_GAIN'][0]
             vertOffset=-descData['VERTICAL_OFFSET'][0]
             horizontalOffset=descData['HORIZ_OFFSET'][0]
-            sampleRate=1./descData['HORIZ_INTERVAL'][0]
+            sampleRate=1./float(descData['HORIZ_INTERVAL'][0])
             Exp=10**round(math.log10(sampleRate),6)
             sampleRate=sampleRate/Exp
             sampleRate=round(sampleRate,6)

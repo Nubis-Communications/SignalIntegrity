@@ -1,7 +1,7 @@
 class FrequencyResponse(FrequencyDomain):
     def ImpulseResponse(self,td=None,adjustDelay=True,time_before_0=None):
         fd = self.FrequencyList()
-        if isinstance(td,float) or isinstance(td,int):
+        if isinstance(td,Real):
             Fs=float(td)
             td=fd.TimeDescriptor()
             td = TimeDescriptor(0.,2*int(math.ceil(Fs*td.K/2./td.Fs)),Fs)

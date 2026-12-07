@@ -24,6 +24,7 @@ from SignalIntegrity.Lib.CallBacker import CallBacker
 
 from numpy import zeros
 import copy
+from numbers import Real
 
 class TransferMatrices(list,CallBacker):
     """Class that is used for processing waveforms in simulation."""
@@ -124,6 +125,7 @@ class TransferMatrices(list,CallBacker):
         return self.fr
     def ImpulseResponses(self,td=None,time_before_0=None):
         """impulse responses of filters
+        @param td (optional) real numeric sample rate or list of per-input sample rates or time descriptors.
         @param time_before_0 (optional, defaults to None) float of assumed time before time 0
         @return list of list of instances of class ImpulseResponse
         @remark
@@ -141,7 +143,7 @@ class TransferMatrices(list,CallBacker):
         return copy.deepcopy(ir) if self.cacheResponses and ir is not None else ir
     def _ImpulseResponses(self,td=None,time_before_0=None):
         fr = self._FrequencyResponses()
-        if td is None or isinstance(td,float) or isinstance(td,int):
+        if td is None or isinstance(td,Real):
             td = [td for _ in range(self.Inputs)]
         if fr == None:
             return None
@@ -159,7 +161,7 @@ class TransferMatrices(list,CallBacker):
                     response=copy.deepcopy(response)
                 # Uneven-grid extrapolation can produce a nonzero impulse response.
                 if response.FrequencyList().CheckEvenlySpaced() and all(value == 0 for value in response):
-                    key=(('rate',td[s]) if td[s] is None or isinstance(td[s],(int,float))
+                    key=(('rate',td[s]) if td[s] is None or isinstance(td[s],Real)
                          else ('input',s))
                     if key in zeroResponses:
                         from SignalIntegrity.Lib.TimeDomain.Waveform.ImpulseResponse import ImpulseResponse

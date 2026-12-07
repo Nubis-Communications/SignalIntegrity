@@ -23,6 +23,7 @@ from numpy import fft
 import math
 import cmath
 import csv
+from numbers import Real
 import os
 import re
 import sys
@@ -156,7 +157,7 @@ class FrequencyResponse(FrequencyDomain):
 
         Much of these options are meant for internal use.  Mostly you should simply use ImpulseResponse()
         with the default arguments.
-        @remark td can also be supplied as a float or int.  In this situation, the TimeDescriptor corresponding
+        @remark td can also be supplied as a real numeric sample rate, including NumPy scalars.  In this situation, the TimeDescriptor corresponding
         to the internal FrequencyList is used, but the td supplied supplants the sample rate of the TimeDescriptor.
         In this way, only the sample rate can be specified in the resampling, and all processing as shown in the
         table above will assume that a time descriptor has been supplied of this calculated type.
@@ -170,7 +171,7 @@ class FrequencyResponse(FrequencyDomain):
         from SignalIntegrity.Lib.TimeDomain.Waveform.TimeDescriptor import TimeDescriptor
         # pragma: include
         fd = self.FrequencyList()
-        if isinstance(td,float) or isinstance(td,int):
+        if isinstance(td,Real):
             Fs=float(td)
             td=fd.TimeDescriptor()
             td = TimeDescriptor(0.,2*int(math.ceil(Fs*td.K/2./td.Fs)),Fs)

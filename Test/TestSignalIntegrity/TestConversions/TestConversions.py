@@ -25,6 +25,7 @@ import SignalIntegrity.Lib as si
 from numpy import linalg
 from numpy import array
 from numpy import sqrt
+import numpy as np
 
 class TestConversions(unittest.TestCase,si.test.RoutineWriterTesterHelper):
     def __init__(self, methodName='runTest'):
@@ -35,6 +36,79 @@ class TestConversions(unittest.TestCase,si.test.RoutineWriterTesterHelper):
         os.chdir(os.path.dirname(os.path.realpath(__file__)))
     def tearDown(self):
         os.chdir(self.cwd)
+    def testGeneralizedTransferParameters(self):
+        systems=[
+            ([[0.1,0.7],[0.6,-0.2]],None,None),
+            ([[0.1,0.02,0.7,0.04],[0.03,0.15,0.06,0.65],
+              [0.6,0.05,0.12,0.02],[0.04,0.55,0.01,0.08]],None,None),
+            ([[0.1,0.02,0.7,0.04],[0.03,0.15,0.06,0.65],
+              [0.6,0.05,0.12,0.02],[0.04,0.55,0.01,0.08]],[2,4],[3,1])]
+        for scattering,left,right in systems:
+            with self.subTest(left=left,right=right,ports=len(scattering)):
+                transfer=si.cvt.S2T(scattering,left,right)
+                incident=array([complex(p+1,0.2*p) for p in range(len(scattering))])
+                reflected=array(scattering).dot(incident)
+                lp=list(range(1,len(scattering)//2+1)) if left is None else left
+                rp=list(range(len(scattering)//2+1,len(scattering)+1)) if right is None else right
+                leftWaves=[wave for p in lp for wave in (reflected[p-1],incident[p-1])]
+                rightWaves=[wave for p in rp for wave in (incident[p-1],reflected[p-1])]
+                np.testing.assert_allclose(array(transfer).dot(rightWaves),leftWaves,
+                                           rtol=1e-12,atol=1e-12)
+                np.testing.assert_allclose(si.cvt.T2S(transfer,left,right),scattering,
+                                           rtol=1e-12,atol=1e-12)
+
+    def testReferenceImpedancePreservesNetwork(self):
+        impedance=[[80.+10j,12.-3j],[7.+2j,120.-15j]]
+        cases=[
+            (75.,None,None,None),
+            ([25.+5j,75.-3j],[50.,60.],[2.+1j,3.-0.5j],[4.-0.2j,5.+0.1j]),
+            (np.diag([25.+5j,75.-3j]),np.diag([50.,60.]),
+             np.diag([2.+1j,3.-0.5j]),np.diag([4.-0.2j,5.+0.1j])),
+            (50.,50.,2.,3.)]
+        for final,initial,finalScaling,initialScaling in cases:
+            with self.subTest(final=final,initial=initial):
+                scattering=si.cvt.Z2S(impedance,initial,initialScaling)
+                actual=si.cvt.ReferenceImpedance(scattering,final,initial,
+                                                  finalScaling,initialScaling)
+                expected=si.cvt.Z2S(impedance,final,finalScaling)
+                np.testing.assert_allclose(actual,expected,rtol=1e-12,atol=1e-12)
+                restored=si.cvt.ReferenceImpedance(actual,initial,final,
+                                                    initialScaling,finalScaling)
+                np.testing.assert_allclose(restored,scattering,rtol=1e-12,atol=1e-12)
+
+    def testReferenceImpedanceEquivalentSpecifications(self):
+        scattering=[[0.1,0.7],[0.6,-0.2]]
+        for final,initial in [(50.,50.),(50.,None),
+                              (np.diag([50.,75.]),np.diag([50.,75.]))]:
+            with self.subTest(final=final,initial=initial):
+                self.assertIs(si.cvt.ReferenceImpedance(scattering,final,initial),scattering)
+
+    def testNormalizationScalarListAndMatrixForms(self):
+        impedances=[25.+4j,75.-2j]
+        scaling=[2.+1j,3.-0.5j]
+        for z0,k,expectedZ0,expectedK in [
+                (25.+4j,2.+1j,np.diag([25.+4j]*2),np.diag([2.+1j]*2)),
+                (impedances,scaling,np.diag(impedances),np.diag(scaling)),
+                (np.diag(impedances),np.diag(scaling),np.diag(impedances),np.diag(scaling))]:
+            with self.subTest(z0=z0,k=k):
+                actualZ0,actualK=si.cvt.Z0KHelper((z0,k),2)
+                np.testing.assert_array_equal(actualZ0,expectedZ0)
+                np.testing.assert_array_equal(actualK,expectedK)
+        z0,k=si.cvt.Z0KHelperPW(np.diag([-25.+4j,100.-2j]),2)
+        np.testing.assert_array_equal(z0,np.diag([-25.+4j,100.-2j]))
+        np.testing.assert_array_equal(k,np.diag([5.,10.]))
+
+    def testConversionsRejectNaNResults(self):
+        invalid=[[np.nan,0.7],[0.6,0.1]]
+        converters=[si.cvt.ABCD2S,si.cvt.S2ABCD,si.cvt.S2Y,si.cvt.S2Z,
+                    si.cvt.Y2S,si.cvt.Sp2Sw,si.cvt.Sw2Sp,si.cvt.S2T,si.cvt.T2S]
+        for convert in converters:
+            with self.subTest(conversion=convert.__name__):
+                with np.errstate(invalid='ignore'),self.assertRaises(linalg.LinAlgError):
+                    convert(invalid)
+        with np.errstate(invalid='ignore'),self.assertRaises(linalg.LinAlgError):
+            si.cvt.ReferenceImpedance(invalid,75.)
+
     def testABCD2SDefault(self):
         R=100
         ABCD=[[1,-R],[0,1]]

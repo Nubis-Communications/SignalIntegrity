@@ -23,8 +23,23 @@ import SignalIntegrity.Lib as si
 import os
 import numpy as np
 import math
+import tempfile
 
 class TestLeCroyWaveformsTest(unittest.TestCase):
+
+    def testTraceSampleRateUsesDoublePrecisionArithmetic(self):
+        sampleRate=200.e9
+        interval=float(np.float32(1./sampleRate))
+        rawRate=1./interval
+        exponent=10**round(math.log10(rawRate),6)
+        expected=round(rawRate/exponent,6)*exponent
+        with tempfile.TemporaryDirectory() as directory:
+            filename=os.path.join(directory,'waveform.trc')
+            wf=si.td.wf.Waveform(si.td.wf.TimeDescriptor(0.,64,sampleRate),1.)
+            wf.WriteLeCroyWaveform(filename)
+            actual=si.td.wf.Waveform().ReadLeCroyWaveform(filename)
+        self.assertIsInstance(actual.td.Fs,float)
+        self.assertEqual(actual.td.Fs,expected)
 
     def NameForTest(self):
         return '_'.join(self.id().split('.')[-2:])
