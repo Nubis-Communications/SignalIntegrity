@@ -4,8 +4,7 @@
     "python.testing.cwd": "${workspaceFolder}/Test",
     "python.testing.pytestArgs": [
         "TestSignalIntegrity/TestAll.py",
-        "--cov=SignalIntegrity",
-        "--cov-config=${workspaceFolder}/.coveragerc"
+        "--cov=SignalIntegrity"
     ],
     "python-envs.defaultEnvManager": "ms-python.python:system",
     "python-envs.pythonProjects": [

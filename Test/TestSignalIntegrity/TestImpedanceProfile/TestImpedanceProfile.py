@@ -581,7 +581,6 @@ class TestImpedanceProfile(unittest.TestCase,si.test.SParameterCompareHelper,
         Z0=50.0
         wfActual=si.td.wf.Waveform(wf.td,Z0)
         for k in range(len(wf)):
-            wf[k]=Z0*(1+wf[k])/(1-wf[k])
             t=wfActual.td[k]/2.
             foundOne=False
             for m in range(len(Td)):

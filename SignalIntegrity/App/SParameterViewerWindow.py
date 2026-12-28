@@ -1027,6 +1027,21 @@ class SParametersDialog(tk.Toplevel):
         if self.standalone:
             sys.exit()
 
+    def _SetFrequencyPlotLimits(self,plot,properties,frequencies):
+        if self.LogScaleDoer.Bool():
+            if max(frequencies)>0:
+                for value in frequencies:
+                    if value>0.:
+                        if value==properties['MaxX']:
+                            left,right=plot.xaxis.get_major_locator().nonsingular(value,value)
+                            plot.set_xlim(left=left,right=right)
+                            return
+                        plot.set_xlim(left=value)
+                        break
+        else:
+            plot.set_xlim(left=properties['MinX'])
+        plot.set_xlim(right=properties['MaxX'])
+
     def PlotSParameter(self):
         from matplotlib.collections import LineCollection
         self.topLeftPlot.cla()
@@ -1113,15 +1128,7 @@ class SParametersDialog(tk.Toplevel):
             self.topLeftPlotProperties['MaxY']=max(max(min(y)-1.,-60.0),max(y)+1.)
             self.topLeftPlotProperties['YInitialized']=True
 
-        if self.LogScaleDoer.Bool():
-            if max(x)>0:
-                for value in x:
-                    if value>0.:
-                        self.topLeftPlot.set_xlim(left=value)
-                        break
-        else:
-            self.topLeftPlot.set_xlim(left=self.topLeftPlotProperties['MinX'])
-        self.topLeftPlot.set_xlim(right=self.topLeftPlotProperties['MaxX'])
+        self._SetFrequencyPlotLimits(self.topLeftPlot,self.topLeftPlotProperties,x)
         self.topLeftPlot.set_ylim(bottom=self.topLeftPlotProperties['MinY'])
         self.topLeftPlot.set_ylim(top=self.topLeftPlotProperties['MaxY'])
 
@@ -1168,15 +1175,7 @@ class SParametersDialog(tk.Toplevel):
             self.topRightPlotProperties['MaxY']=max(y)+1
             self.topRightPlotProperties['YInitialized']=True
 
-        if self.LogScaleDoer.Bool():
-            if max(x)>0:
-                for value in x:
-                    if value>0:
-                        self.topRightPlot.set_xlim(left=value)
-                        break
-        else:
-            self.topRightPlot.set_xlim(left=self.topRightPlotProperties['MinX'])
-        self.topRightPlot.set_xlim(right=self.topRightPlotProperties['MaxX'])
+        self._SetFrequencyPlotLimits(self.topRightPlot,self.topRightPlotProperties,x)
         self.topRightPlot.set_ylim(bottom=self.topRightPlotProperties['MinY'])
         self.topRightPlot.set_ylim(top=self.topRightPlotProperties['MaxY'])
 
@@ -1423,15 +1422,7 @@ class SParametersDialog(tk.Toplevel):
             self.topRightPlotProperties['MaxY']=max(y)+1
             self.topRightPlotProperties['YInitialized']=True
 
-        if self.LogScaleDoer.Bool():
-            if max(x)>0:
-                for value in x:
-                    if value>0:
-                        self.topRightPlot.set_xlim(left=value)
-                        break
-        else:
-            self.topRightPlot.set_xlim(left=self.topRightPlotProperties['MinX'])
-        self.topRightPlot.set_xlim(right=self.topRightPlotProperties['MaxX'])
+        self._SetFrequencyPlotLimits(self.topRightPlot,self.topRightPlotProperties,x)
         self.topRightPlot.set_ylim(bottom=self.topRightPlotProperties['MinY'])
         self.topRightPlot.set_ylim(top=self.topRightPlotProperties['MaxY'])
 

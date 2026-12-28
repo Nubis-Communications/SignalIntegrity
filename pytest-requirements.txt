@@ -6,4 +6,6 @@
 numpy==1.26.4; python_version < "3.13"
 scipy==1.13.1; python_version < "3.13"
 matplotlib==3.8.4; python_version < "3.13"
+# Matplotlib 3.8 uses pyparsing aliases deprecated in pyparsing 3.3.
+pyparsing==3.2.5; python_version < "3.13"
 pillow==10.4.0; python_version < "3.13"

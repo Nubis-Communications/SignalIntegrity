@@ -25,6 +25,7 @@ import tempfile
 import time
 import tkinter as tk
 import unittest
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock,patch
@@ -1070,6 +1071,40 @@ class TestSchematicPages(unittest.TestCase):
         self.assertGreater(expandedCanvasSizes[0][0],initialCanvasSize[0])
         self.assertGreater(expandedCanvasSizes[0][1],initialCanvasSize[1])
         dock.Clear()
+
+    def test_transfer_parameter_log_frequency_limits(self):
+        import SignalIntegrity.App
+        from SignalIntegrity.App.Result import Result
+        from SignalIntegrity.Lib.FrequencyDomain.TransferMatrices import TransferMatrices
+
+        SignalIntegrity.App.Preferences['SParameterProperties.Plot.LogScale']=True
+        SignalIntegrity.App.Preferences['SParameterProperties.Plot.VariableLineWidth']=False
+        dock=self.app.resultsDock
+        for frequencies in ([0.,1.e9],[0.,1.e9,2.e9]):
+            with self.subTest(frequencies=frequencies):
+                matrices=[[[float(index)]] for index in range(len(frequencies))]
+                result=Result('simulation',{'source names':['input'],
+                    'output waveform labels':['output'],
+                    'transfer matrices':TransferMatrices(frequencies,matrices)})
+                with warnings.catch_warnings():
+                    warnings.filterwarnings('error',message='Attempting to set identical low and high xlims')
+                    window=dock.ShowTransfer(result)
+                    window.onDelayEntered(None)
+                    window.onTopLeftHome()
+                    window.onTopRightHome()
+                for plot in (window.topLeftPlot,window.topRightPlot):
+                    left,right=plot.get_xlim()
+                    self.assertGreater(left,0.)
+                    self.assertLess(left,right)
+                    self.assertLessEqual(left,1.)
+                    self.assertGreaterEqual(right,frequencies[-1]/1.e9)
+                if len(frequencies)>2:
+                    self.assertAlmostEqual(window.topLeftPlot.get_xlim()[0],1.)
+                    self.assertAlmostEqual(window.topLeftPlot.get_xlim()[1],2.)
+                    window.topLeftPlot.set_xlim(1.1,1.8)
+                    window.PlotSParameter()
+                    self.assertAlmostEqual(window.topLeftPlot.get_xlim()[1],1.8)
+                dock.Clear()
 
     def test_single_docked_waveform_preserves_combined_plot_color(self):
         import matplotlib
