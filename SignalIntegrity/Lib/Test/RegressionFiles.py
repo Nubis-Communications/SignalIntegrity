@@ -136,6 +136,9 @@ class RegressionContext(object):
     @classmethod
     def ReferencePath(cls,filename,artifact,extension,label=None):
         """Returns the mirrored regression path for the active call site.
+        @param filename string project or artifact source path.
+        @param artifact string artifact type key.
+        @param extension string (optional) extension used for s-parameter artifacts.
         @param label object (optional) distinguishes multiple results of one artifact
         (e.g. a waveform or noise name) within the same call site.
         """
@@ -296,6 +299,16 @@ class RegressionFiles(object):
         @param allowReferenceImpedanceTranslation bool (optional, defaults to True)
         whether s-parameters may be translated to the reference's impedance before
         being compared.
+        @param measurementRelativeTolerance float (optional, defaults to 1e-6)
+        relative tolerance for measurement artifacts.
+        @param measurementAbsoluteTolerance float (optional, defaults to 1e-12)
+        absolute tolerance for measurement artifacts.
+        @param waveformTolerance float (optional, defaults to 1e-4) waveform
+        sample tolerance relative to the waveform peak.
+        @param eyeMeasurementRelativeTolerance float (optional, defaults to 1e-3)
+        relative tolerance for eye measurement artifacts.
+        @param measurementRelativeTolerances dict (optional, defaults to an empty
+        dictionary) per-measurement relative tolerances.
         """
         self.write=write
         self.relearn=relearn
@@ -627,6 +640,8 @@ class RegressionFiles(object):
     @staticmethod
     def _SameIgnoringOrder(lines,regression,prefix=None):
         """Whether two equal-length line lists hold the same lines in any order.
+        @param lines list of strings from the candidate file.
+        @param regression list of strings from the reference file.
         @param prefix string (optional) when given, only lines starting with it may
         be reordered; every other line must match in place.
         """

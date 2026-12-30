@@ -30,10 +30,12 @@ class DependentWaveform(Waveform):
     """A waveform whose value depends on measured output probes and an embedded script."""
     def __init__(self, OutputPortName, VariablesList=None, outputWaveformName='outputWaveform', script=None):
         """Constructs a dependent waveform using embedded script text.
-        @param outputPortName output port whose voltage is taken as input into transformation function 
+        @param OutputPortName output port whose voltage is taken as input into transformation function
             Expects either string of port names separated by comma, or a list of strings with each port name
         @param VariablesList list of device variables available to the script
-        """ 
+        @param outputWaveformName string (optional) name assigned to the output waveform.
+        @param script string embedded waveform processor script text.
+        """
         if script is None:
             raise SignalIntegrityExceptionDependentWaveform('embedded waveform processor script is required')
         if (isinstance(OutputPortName, str)):
