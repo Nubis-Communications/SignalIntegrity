@@ -2268,8 +2268,8 @@ class TestSchematicPages(unittest.TestCase):
         numeric=dialog.rows[path]
         numeric.BeginBinding()
         self.app.root.update()
+        self.assertTrue(numeric.bindingEditing)
         self.assertEqual(numeric.entry,numeric.bindingEntry)
-        self.assertTrue(numeric.bindingEntry.winfo_viewable())
         self.assertEqual(numeric.bindingEntry.cget('state'),'normal')
         numeric.Cancel()
         row=dialog.rows['Type']
