@@ -12,6 +12,8 @@ When ***SignalIntegrityApp*** opens, the user sees a dialog with a menu bar, a t
 
 - [View](15-Main-Schematic-Dialog.md#sub:View) – tasks for controlling the view of the schematic.
 
+- [Docked Results](15-Main-Schematic-Dialog.md#docked-results) – browse and reopen calculation results.
+
 - [Calculate](15-Main-Schematic-Dialog.md#sub:Calculate) – tasks for performing calculations on the schematic.
 
 - [Variables](15-Main-Schematic-Dialog.md#sub:Variables) – tasks for dealing with schematic variables.
@@ -38,7 +40,8 @@ different net names for circuits you intend to keep separate.
 
 System variables, equations, calculation properties, and post-processing are
 shared. Reference designators and port numbers must be unique across the entire
-project. Each page retains its drawing position, grid, devices, and wires.
+project. Each page retains its drawing position, grid, devices, wires, and
+annotations.
 Legacy single-page projects open as a Main tab without changing their circuit.
 
 Use the **Pages** menu or right-click the tab strip:
@@ -242,7 +245,11 @@ This command changes the current read-only project to writable after choosing wh
 
 This saves the project to the disk with the current file name of the project in use.
 
-It overwrites the existing file.
+It overwrites the existing file. If calculation results are present, the save
+asks whether to include them in the project. Choose **Yes** to store the results
+with the project, **No** to save without them, or **Cancel** to stop the save.
+Saved results reopen in the [Docked Results](15-Main-Schematic-Dialog.md#docked-results)
+panel when the project is opened.
 
 ### Save Project As… {#Control-Help:Save-As-Project}
 
@@ -450,6 +457,9 @@ and:
 
 - [Cut Selected](15-Main-Schematic-Dialog.md#Control-Help:Cut-Selected)
 
+The standard **Paste** command also accepts supported text or images from the
+system clipboard; see [Adding Text and Images](15-Main-Schematic-Dialog.md#adding-text-and-images).
+
 The undo and redo tasks depend on the [History Buffer](15-Main-Schematic-Dialog.md#sub:History-Buffer) which records the state of the schematic at various events.
 
 ### History Buffer {#sub:History-Buffer}
@@ -552,6 +562,13 @@ This command also works when only one device is selected. Right-click the
 selected device or a multiple-item selection and choose **Cut Selected** from
 the context menu. You can switch pages before placing the cut items.
 
+When a text or image annotation is selected, **Duplicate Selected** (Ctrl+C)
+copies it for placement, and **Cut Selected** (Ctrl+X) removes it for placement.
+Copying an annotation also places its text or image on the system clipboard.
+Use **Paste** (Ctrl+V) on the schematic to place supported text or an image
+copied from another application. While text is being entered in an editor,
+Ctrl+V pastes into that editor instead.
+
 ## Parts {#sub:Parts}
 
 The Parts tasks are a category in the [Main Schematic Dialog](15-Main-Schematic-Dialog.md#sec:Main-Schematic-Dialog) for adding all elements of the schematic (except the connection [Wires](15-Main-Schematic-Dialog.md#sub:Wires)). All elements of the schematic are parts, but some parts are special and can be added more easily through menu commands:
@@ -559,6 +576,10 @@ The Parts tasks are a category in the [Main Schematic Dialog](15-Main-Schematic-
 - [Add Part](15-Main-Schematic-Dialog.md#Control-Help:Add-Part) – Adds any part to the schematic. These parts are cataloged in [Built-in Devices (Parts)](23-Built-in-Devices-Parts.md#sec:Built-in-Devices).
 
 - [Add Net Name](15-Main-Schematic-Dialog.md#Control-Help:Add-Net-Name) – Adds a [Net Name](23-Built-in-Devices-Parts.md#device:Net-Name) to the schematic.
+
+- [Add Text Box](15-Main-Schematic-Dialog.md#add-text-box) – Adds a formatted text annotation.
+
+- [Add Image](15-Main-Schematic-Dialog.md#add-image) – Embeds an image annotation in the project.
 
 The remaining add tasks are for adding special parts used for specific applications:
 
@@ -587,6 +608,55 @@ If a part is selected, the following tasks are also possible:
 - [Flip Horizontally](15-Main-Schematic-Dialog.md#Control-Help:Flip-Horizontally)
 
 - [Flip Vertically](15-Main-Schematic-Dialog.md#Control-Help:Flip-Vertically)
+
+### Adding Text and Images
+
+Text boxes and images are annotations on the schematic, not circuit devices.
+They are saved with their page and do not affect calculations. Add them from
+the **Parts** menu or the canvas context menu. An annotation is placed by
+clicking on the canvas after its settings or image file have been chosen.
+
+For a text box, enter the text and choose its font family, size, bold/italic
+style, and color. Select and drag the box to move it. Drag its lower-right
+handle to change its width; the height adjusts to fit the wrapped text.
+Double-click a selected text box, or choose **Edit Text** from its context
+menu, to change its contents or formatting.
+
+For an image, choose a supported image file (PNG, JPEG, GIF, BMP, or TIFF).
+The image data is embedded in the project, so the project does not depend on
+the original image file after insertion. Select and drag the image to move it;
+drag its lower-right handle to resize it while preserving its aspect ratio.
+Use **Delete Selected** to remove an annotation.
+
+The schematic's **Paste** command also places text or an image copied to the
+system clipboard. The annotation is positioned with the pointer and placed by
+clicking the canvas. Copying a selected annotation with **Duplicate Selected**
+or cutting it with **Cut Selected** instead places a copy of that selection
+for placement.
+
+### Add Text Box
+
+| *Dialog* | [Main Schematic Dialog](15-Main-Schematic-Dialog.md#sec:Main-Schematic-Dialog) |
+|:--:|:--:|
+| *Menu System* | [Parts](15-Main-Schematic-Dialog.md#sub:Parts) Add Text Box |
+| *Key Binding* | None |
+| *Availability* | In a writable project |
+
+Opens the text-box editor and then enters placement mode. See
+[Adding Text and Images](15-Main-Schematic-Dialog.md#adding-text-and-images)
+for editing and placement details.
+
+### Add Image
+
+| *Dialog* | [Main Schematic Dialog](15-Main-Schematic-Dialog.md#sec:Main-Schematic-Dialog) |
+|:--:|:--:|
+| *Menu System* | [Parts](15-Main-Schematic-Dialog.md#sub:Parts) Add Image |
+| *Key Binding* | None |
+| *Availability* | In a writable project |
+
+Prompts for an image file and then enters placement mode. See
+[Adding Text and Images](15-Main-Schematic-Dialog.md#adding-text-and-images)
+for supported formats and placement details.
 
 ### Add Part {#Control-Help:Add-Part}
 
@@ -1037,6 +1107,8 @@ The View tasks are a category in the [Main Schematic Dialog](15-Main-Schematic-D
 
 - [Pan](15-Main-Schematic-Dialog.md#Control-Help:Pan).
 
+- [Docked Results](15-Main-Schematic-Dialog.md#docked-results).
+
 The drawing canvas starts out with a grid size of 32 pixels per grid point with grid origin at the upper left edge of the drawing canvas.
 
 ### Zoom In {#Control-Help:Zoom-In}
@@ -1084,6 +1156,39 @@ It’s kind of like selecting everything and moving it, but instead of moving th
 When you invoke panning, the panning toolbar button stays down and the status message area shows Panning. The cursor changes to a panning symbol. You then pan by holding down the left mouse button and dragging the drawing origin relative to where the mouse button was pressed.
 
 Releasing the mouse button or right clicking or pressing escape turns off panning.
+
+### View Docked Results
+
+| *Dialog* | [Main Schematic Dialog](15-Main-Schematic-Dialog.md#sec:Main-Schematic-Dialog) |
+|:--:|:--:|
+| *Menu System* | [View](15-Main-Schematic-Dialog.md#sub:View) View Docked Results |
+| *Key Binding* | None |
+| *Availability* | Always |
+
+Show or hide the results panel at the right side of the schematic. The panel
+appears when results are available; hiding it does not clear them. The panel
+can also be collapsed to its narrow strip or resized by dragging its left
+edge.
+
+### Docked Results
+
+The results panel organizes available calculation output in expandable
+branches. Click an entry to open its viewer; for example, simulation waveforms,
+transfer parameters, eye diagrams and measurements, noise results, and
+s-parameters each open in their corresponding result windows. Expand a branch
+to open a specific waveform or measurement. **Expand All**/**Collapse All**
+controls the branches.
+
+- **Open All Results** opens the top-level result windows.
+- **Close All Results** closes result windows but leaves the result list and
+  calculation data available.
+- **Clear All Results** closes the windows and removes the current results
+  after confirmation. The next calculation also replaces the current results.
+
+To keep results with a project, save it and choose **Yes** when prompted to
+save calculation results. Results are stored in the project file and restored
+to this panel when that project is reopened. Choosing **No** saves the project
+without the results.
 
 ## Calculate {#sub:Calculate}
 

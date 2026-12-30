@@ -346,6 +346,8 @@
 </tbody>
 </table>
 <p>Saves an output <a href="28-Waveform.html#sec:Waveform">Waveform</a> from <a href="08-Simulation.html#sec:Simulation">Simulation</a> and <a href="10-Virtual-Probing.html#sec:Virtual-Probing">Virtual Probing</a>.</p>
+<p>The first save starts in the project folder. When saving multiple displayed waveforms, each subsequent save starts in the folder chosen for the preceding saved waveform.
+In the themed save dialog, <strong>New Folder</strong> creates and opens a folder in the current directory.</p>
 <h3 id="sub:Read-Waveforms">Read Waveforms<a class="headerlink" href="#sub:Read-Waveforms" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -421,7 +423,10 @@
 <p>Because of differences between graphics drawing commands, the TikZ will vary slightly from the actual plot shown in <strong><em>SignalIntegrityApp</em></strong>.</p>
 <p>For .png or other rasterized graphics use the disk button on the plot toolbar.</p>
 <h2 id="sub:Simulator-Selection-Menu">Simulator Selection Menu<a class="headerlink" href="#sub:Simulator-Selection-Menu" title="Permanent link">&para;</a></h2>
-<p>The selection menu shows the selection tasks along with a list of all available waveforms. This is a tear-off menu and clicking in the dotted line area will cause this menu to be permanently displayed, which is useful for turning on and off waveform displays. Clicking on any waveform in the list of available waveforms causes them to turn on or off. The section tasks are:</p>
+<p>The selection menu lists the available waveforms; click one to show or hide it.
+On Tk versions that provide a dotted tear-off entry, that entry detaches the menu
+for repeated selection. Tk 9 has no tear-off entry by default; waveform selection
+still works normally. The selection tasks are:</p>
 <ul>
 <li>
 <p><a href="14-Simulator-Dialog.html#Control-Help:Display-All">Display All</a> - selects all waveforms for displaying.</p>

@@ -483,6 +483,22 @@ resistor['r'].SetValueFromString('100')
 result = app.Simulate()
 </code></pre>
 <p>SetValueFromString accepts the value as it would be typed in the <a href="15-Main-Schematic-Dialog.html#Control-Help:Edit-Properties">Edit Properties</a> dialog, including = followed by a variable name. The change is to the open project only; it is saved only if the project was opened writable and is saved.</p>
+<p><code>app.Device(ref)</code> searches all
+<a href="15-Main-Schematic-Dialog.html#sub:Schematic-Pages">schematic pages</a>. Calculation
+and returned waveform/noise/eye results also include every page, regardless of
+the tab last selected in the graphical application.</p>
+<p>Eye and statistical-noise configuration fields can be set through their shared
+adapters. For example, after defining system variable <code>noise_bandwidth</code>:</p>
+<pre><code class="language-python">noise = app.Device('VN1')
+field = noise.configuration.configurationFields['WhiteNoise.NoiseBandwidth']
+field.SetEntry('=noise_bandwidth')
+field.visible = True
+</code></pre>
+<p><code>SetEntry</code> validates a literal or variable binding. Configuration reads resolve
+the current variable value, so passing a different <code>noise_bandwidth</code> argument
+changes the noise model without replacing the binding. Directly assigning a
+literal with <code>noise.configuration['WhiteNoise.NoiseBandwidth'] = 2e9</code> detaches
+the binding. Presentation visibility does not change numerical results.</p>
 <h2 id="sub:Scripting-Calculating">Calculating<a class="headerlink" href="#sub:Scripting-Calculating" title="Permanent link">&para;</a></h2>
 <p>A project is drawn for a particular kind of calculation, determined by the parts it contains, in the same way that <strong><em>SignalIntegrityApp</em></strong> enables only certain calculations for a schematic. After app.Drawing.DrawSchematic() has been called (each calculation calls it if it has not been), the following flags of app.Drawing indicate which calculations are possible:</p>
 <table>
@@ -559,12 +575,24 @@ result = app.Simulate()
 result = app.Simulate(callback=progress)
 </code></pre>
 <h2 id="sub:Scripting-Results">Results<a class="headerlink" href="#sub:Scripting-Results" title="Permanent link">&para;</a></h2>
-<p>Each calculation returns a result dictionary (an instance of <code>SignalIntegrity.App.Result.Result</code>, which is a Python dict). If the calculation could not be performed, the dictionary is empty, so a result is tested with:</p>
+<p>Calculations return a result dictionary (an instance of
+<code>SignalIntegrity.App.Result.Result</code>, which is a Python dict). Many calculation
+failures return an empty dictionary, so test a returned result with:</p>
 <pre><code class="language-python">result = app.Simulate()
 if not result:
     print('the simulation failed')
 </code></pre>
-<p>A calculation fails if the project is not drawn for it, if its equations fail, if a part cannot be calculated (for example, because a file it references cannot be read, or a <a href="23-Built-in-Devices-Parts.html#device:Voltage-Scripted-Source">Scripted Source</a> script raises an error), or if it is aborted by the callback. Unlike <strong><em>SignalIntegrityApp</em></strong>, the headless application does not report why a calculation failed; opening the project in <strong><em>SignalIntegrityApp</em></strong> and performing the same calculation shows the error.</p>
+<p>A calculation fails if the project is not drawn for it, if its equations fail,
+if a part cannot be calculated (for example, a referenced file cannot be read or
+a <a href="23-Built-in-Devices-Parts.html#device:Voltage-Scripted-Source">Scripted Source</a>
+script fails), or if the callback aborts it. For an empty result with no error
+detail, opening the project in <strong><em>SignalIntegrityApp</em></strong> and performing the same
+calculation can show the cause.</p>
+<p>Some errors are raised explicitly rather than returned as an empty dictionary.
+Invalid active eye/noise configuration bindings raise <code>ConfigurationError</code>;
+system-variable feedback that still changes at the maximum processing iteration
+count raises <code>SignalIntegrityExceptionSimulator</code>. Callers should handle these
+exceptions as failed calculations, not substitute an empty or successful result.</p>
 <p>Every non-empty result contains:</p>
 <table>
 <thead>
@@ -639,6 +667,10 @@ if not result:
 <td style="text-align: left;">list of the output waveforms (<code>si.td.wf.Waveform</code>), in the order of output waveform labels. Not present when only the transfer matrices are calculated.</td>
 </tr>
 <tr>
+<td style="text-align: left;">other waveform labels, other waveforms</td>
+<td style="text-align: left;">(simulation only) standalone waveforms and shown source/processor waveforms, as parallel lists; shown processor outputs are named <code>REF_out1</code>, etc. Not present when only transfer matrices are calculated.</td>
+</tr>
+<tr>
 <td style="text-align: left;">noise</td>
 <td style="text-align: left;">(simulation only) the <a href="34-Scripting-SignalIntegrity.html#sub:Scripting-Noise-Results">Statistical Noise Results</a>. Not present when only the transfer matrices are calculated.</td>
 </tr>
@@ -653,6 +685,14 @@ if not result:
 </tbody>
 </table>
 <p>The output waveform labels are the reference designators of the output probes, in the order of the outputs of the transfer matrices, followed by the names of any <a href="23-Built-in-Devices-Parts.html#device:Waveform">Waveform</a> parts, followed by the reference designators of any sources whose show property is true. The waveforms of sources that are shown are the waveforms the sources produce. Only the output probes have rows in the transfer matrices, so the transfer matrices may have fewer outputs than there are output waveform labels.</p>
+<p>Shown processor waveforms are available in <code>other waveforms</code> but excluded from
+the circuit's <code>output waveforms</code> and its final transfer-matrix rows. A zero-output
+processor creates no waveform entry. Learned output variables linked to system
+variables appear in the result's <code>variables</code> dictionary; unlinked device output
+variables remain on the device and are persisted only by saving the project.</p>
+<p>When <strong>Ignore Missing Other Waveforms</strong> is enabled, an unavailable standalone
+waveform is omitted from the results, but subsequent available waveforms and
+eyes remain included and correctly named.</p>
 <p>The output waveforms are produced as they are displayed in the <a href="14-Simulator-Dialog.html#sec:Simulator-Dialog">Simulator Dialog</a>: the gain, offset, delay, and AC coupling of each output probe are applied, and the waveforms of the output probes are at the UserSampleRate of the <a href="15-Main-Schematic-Dialog.html#Control-Help:Calculation-Properties">Calculation Properties</a>.</p>
 <p>For example, the RC example of <a href="34-Scripting-SignalIntegrity.html#sub:Scripting-Getting-Started">Getting Started</a> has one source and two output probes:</p>
 <pre><code class="language-python">result = app.Simulate()
@@ -1019,6 +1059,10 @@ for resistance in [25., 50., 100.]:
 </tr>
 </tbody>
 </table>
+<p>Artifacts for referenced projects outside the archive root remain inside the
+regression root. Their paths mirror the absolute project path without a drive
+prefix rather than using <code>..</code> to escape the regression directory. This also
+handles projects on another Windows drive.</p>
 <h2 id="sub:Scripting-Preferences">Preferences and Caching<a class="headerlink" href="#sub:Scripting-Preferences" title="Permanent link">&para;</a></h2>
 <p>Headless calculations use the <a href="29-Preferences.html#sec:Preferences">Preferences</a> of the user running the script, in the same file that <strong><em>SignalIntegrityApp</em></strong> uses. Each SignalIntegrityAppHeadless reads the preferences when it is created, and so do the <a href="34-Scripting-SignalIntegrity.html#sub:Scripting-Project-Functions">Project Functions</a>, so changes made in memory to SignalIntegrity.App.Preferences do not last. To calculate with different preferences, such as on a build server, set the environment variable SIGNALINTEGRITY_PREFERENCES to the name of a preferences file before <em>SignalIntegrity</em> is used:</p>
 <pre><code class="language-python">import os

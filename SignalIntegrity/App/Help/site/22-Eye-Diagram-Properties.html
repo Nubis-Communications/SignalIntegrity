@@ -130,7 +130,9 @@
               <ul class="current">
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">Eye Diagram Properties</a>
     <ul class="current">
-    <li class="toctree-l2"><a class="reference internal" href="#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a>
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Number-of-Levels">Number of Levels</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Upsample-Method">Upsample Method</a>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:Eye-Diagram-Color">Eye Diagram Color</a>
     </li>
@@ -310,15 +312,15 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;">Bits per Symbol</td>
-<td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a></td>
+<td style="text-align: left;">Number of Levels</td>
+<td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:Number-of-Levels">Number of Levels</a></td>
 <td style="text-align: left;">Int</td>
-<td style="text-align: left;">1</td>
+<td style="text-align: left;">2</td>
 <td style="text-align: left;">Always</td>
 </tr>
 <tr>
 <td style="text-align: left;">Color</td>
-<td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a></td>
+<td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Color">Eye Diagram Color</a></td>
 <td style="text-align: left;">RGB color (string)</td>
 <td style="text-align: left;">’#ffffff’ (white)</td>
 <td style="text-align: left;">Always</td>
@@ -391,6 +393,13 @@
 <td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:Recover-Clock">Recover Clock</a></td>
 <td style="text-align: left;">Bool</td>
 <td style="text-align: left;">False</td>
+<td style="text-align: left;">Always</td>
+</tr>
+<tr>
+<td style="text-align: left;">Upsample Method</td>
+<td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:Upsample-Method">Upsample Method</a></td>
+<td style="text-align: left;">Enum</td>
+<td style="text-align: left;">SinX</td>
 <td style="text-align: left;">Always</td>
 </tr>
 <tr>
@@ -520,6 +529,34 @@
 <td style="text-align: left;">Always</td>
 </tr>
 <tr>
+<td style="text-align: left;">Waveform Type</td>
+<td style="text-align: left;"><a href="21-Eye-Diagram-Properties-Dialog.html#sub:Optical-Measurement-Configuration">Waveform Type and Optical Measurements</a></td>
+<td style="text-align: left;">Enum</td>
+<td style="text-align: left;">V</td>
+<td style="text-align: left;">Measurements enabled</td>
+</tr>
+<tr>
+<td style="text-align: left;">Receiver/Transmitter</td>
+<td style="text-align: left;"><a href="21-Eye-Diagram-Properties-Dialog.html#sub:Optical-Measurement-Configuration">Waveform Type and Optical Measurements</a></td>
+<td style="text-align: left;">Enum</td>
+<td style="text-align: left;">Rx</td>
+<td style="text-align: left;">Waveform Type is W</td>
+</tr>
+<tr>
+<td style="text-align: left;">Input Power Available</td>
+<td style="text-align: left;"><a href="21-Eye-Diagram-Properties-Dialog.html#sub:Optical-Measurement-Configuration">Waveform Type and Optical Measurements</a></td>
+<td style="text-align: left;">Bool</td>
+<td style="text-align: left;">False</td>
+<td style="text-align: left;">Waveform Type is W and Receiver/Transmitter is Tx</td>
+</tr>
+<tr>
+<td style="text-align: left;">Input Power (W)</td>
+<td style="text-align: left;"><a href="21-Eye-Diagram-Properties-Dialog.html#sub:Optical-Measurement-Configuration">Waveform Type and Optical Measurements</a></td>
+<td style="text-align: left;">Float</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">Transmitter input power available</td>
+</tr>
+<tr>
 <td style="text-align: left;">BER Exponent for Measure</td>
 <td style="text-align: left;"><a href="22-Eye-Diagram-Properties.html#sub:BER-Exponent-for-Measure">BER Exponent for Measure</a></td>
 <td style="text-align: left;">Float</td>
@@ -619,7 +656,14 @@
 </tr>
 </tbody>
 </table>
-<h2 id="sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol<a class="headerlink" href="#sub:Eye-Diagram-Bits-per-Symbol" title="Permanent link">&para;</a></h2>
+<h2 id="sub:Number-of-Levels">Number of Levels<a class="headerlink" href="#sub:Number-of-Levels" title="Permanent link">&para;</a></h2>
+<p><span id="sub:Eye-Diagram-Bits-per-Symbol"></span></p>
+<p>The current control is <strong>Number of Levels</strong> (<code>EyeDiagram.Alignment.Levels</code>),
+with a default of 2. Enter 2 for NRZ/PAM-2, 4 for PAM-4, or the PAM level count
+required by your waveform. Alignment and measurements use that level count.
+Legacy projects using <code>Alignment.BitsPerSymbol</code> remain supported and are
+converted with <code>Levels = 2 ** BitsPerSymbol</code>. The table below describes that
+legacy property.</p>
 <table>
 <thead>
 <tr>
@@ -651,6 +695,11 @@
 <p>2 = PAM-4.</p>
 </li>
 </ul>
+<h2 id="sub:Upsample-Method">Upsample Method<a class="headerlink" href="#sub:Upsample-Method" title="Permanent link">&para;</a></h2>
+<p><code>EyeDiagram.UpsampleMethod</code> selects <code>SinX</code> (default) or <code>Linear</code> resampling onto
+the eye's horizontal pixel grid. The dialog displays these as <strong>sinx</strong> and
+<strong>linear</strong>. This setting is independent of <code>Calculation.UseSinX</code> and is included
+in the eye bitmap's cache definition. A change regenerates the bitmap.</p>
 <h2 id="sub:Eye-Diagram-Color">Eye Diagram Color<a class="headerlink" href="#sub:Eye-Diagram-Color" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1170,7 +1219,9 @@
 </tbody>
 </table>
 
-<p>If Invert is set to True, then the background is black and the eye diagram traces are shown in the color specified by the <a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a>. Otherwise, if Invert is set to False, the background is set to the color specified by the <a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a> and the eye diagram traces are shown in black.</p>
+<p>If Invert is set to True, the background is black and the traces use the
+<a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Color">Eye Diagram Color</a>.
+Otherwise, that color is used for the background and the traces are black.</p>
 <h2 id="sub:Auto-Align-Eye">Auto Align Eye<a class="headerlink" href="#sub:Auto-Align-Eye" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

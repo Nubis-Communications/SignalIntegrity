@@ -126,11 +126,15 @@
               <ul class="current">
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">Eye Diagram Properties Dialog</a>
     <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Configuration-Fields">Showing and editing configuration fields on the schematic</a>
+    </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:Eye-Diagram-Image-Properties">Eye Diagram Image Properties</a>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:Eye-Diagram-Measurement">Eye Diagram Measurement Properties</a>
         <ul>
     <li class="toctree-l3"><a class="reference internal" href="#pc:Eye-Measurement-Properties">Eye Measurement Properties</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#sub:Optical-Measurement-Configuration">Waveform Type and Optical Measurements</a>
     </li>
     <li class="toctree-l3"><a class="reference internal" href="#pc:Bathtub-Curve-Measurement-Properties">Bathtub Curve Measurement Properties</a>
     </li>
@@ -229,8 +233,38 @@
 
 </div>
 
+<p><em>Overview of the traditional grouped controls. This older screenshot predates
+the visibility/binding controls shown below and uses Bits per Symbol where the
+current dialog uses Number of Levels.</em></p>
 <p>The Eye Diagram Properties are accessed either from the device properties dialog for an <a href="23-Built-in-Devices-Parts.html#device:Eye-Probe">Eye Probe</a> or <a href="23-Built-in-Devices-Parts.html#device:Differential-Eye-Probe">Differential Eye Probe</a> placed in the schematic, or by using the <a href="16-Eye-Diagram-Dialog.html#Control-Help:Eye-Diagram-Properties">Eye Diagram Properties</a> command in an <a href="16-Eye-Diagram-Dialog.html#sec:Eye-Diagram-Dialog">Eye Diagram Dialog</a> from an already created eye.</p>
 <p>The properties control the <a href="17-Eye-Diagram-Calculation.html#sec:Eye-Diagram-Calculation">Eye Diagram Calculation</a>.</p>
+<h2 id="sub:Configuration-Fields">Showing and editing configuration fields on the schematic<a class="headerlink" href="#sub:Configuration-Fields" title="Permanent link">&para;</a></h2>
+<p><img alt="Illustration of visibility, system-variable binding, and schematic editing" src="media/ConfigurationFields.svg" /></p>
+<p>The dialog retains its grouped image, clock, jitter/noise, alignment, measurement,
+and annotation controls, including radio buttons, True/False buttons, and the
+color picker. Click the unlabeled checkbox beside a property to display it beside that eye
+probe on the schematic. Hover over its label or control for its description and
+exact enum keywords. Hover over the checkbox for its visibility tooltip.
+Visible configuration fields are drawn below the normal device properties and
+variables, rather than above the reference designator.</p>
+<p>Click <strong>=</strong> beside a dialog control to enter <code>=system_variable_name</code>. A bound
+property displays its reference in a text entry instead of its normal control.
+Entering a literal detaches the binding and restores the original control.</p>
+<p>Click the displayed property text on the schematic to edit just that value.
+Enter a literal or <code>=system_variable_name</code>; a bound label shows both the reference
+and its current resolved value. Boolean entries accept <code>True</code>, <code>False</code>, <code>0</code>, or
+<code>1</code>; enum keywords are case-sensitive. Entering a literal removes that field's
+binding without changing the system variable. Enter or Tab accepts an edit,
+Escape cancels, and invalid input keeps the editor open with an explanation.</p>
+<p>Calculated fields, including external noise, total noise, and transmitter input
+power in dBm, may be displayed but not edited or input-bound. Checked fields
+that are inactive in the current mode disappear temporarily and reappear when
+applicable. Visibility and bindings are saved with each device and support undo.
+Old projects display no additional configuration labels unless you explicitly
+check a property's visibility checkbox; all their configuration items remain available in the dialog.</p>
+<p><strong>Save Properties to Global Preferences</strong> saves resolved literal defaults and
+visibility for newly created devices, not links to this project's variables.
+It does not change the visibility of devices loaded from an older project.</p>
 <p>When an <a href="23-Built-in-Devices-Parts.html#device:Eye-Probe">Eye Probe</a> or <a href="23-Built-in-Devices-Parts.html#device:Differential-Eye-Probe">Differential Eye Probe</a> is placed in a schematic, the properties are initialized by values held in the <a href="29-Preferences.html#sec:Preferences">Preferences</a> file. Once initialized however, any changes to the properties are for the particular device (i.e. unique settings can be used for multiple <a href="23-Built-in-Devices-Parts.html#device:Eye-Probe">Eye Probe</a>s in a schematic). If you like, the settings for a particular device may be saved globally to the preferences file, causing all new eye probe devices to default to these new settings.</p>
 <p>The Eye Diagram Properties can be broken into several categories:</p>
 <ul>
@@ -245,14 +279,18 @@
 <p>The main image is controlled by the properties in the upper left of the dialog:</p>
 <ul>
 <li>
-<p><a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a> – defines the type of signaling used. This is really only important for automatic alignment and measurements made from the eye diagram:</p>
+<p><a href="22-Eye-Diagram-Properties.html#sub:Number-of-Levels">Number of Levels</a> - defines the PAM order for alignment and measurements:</p>
 </li>
 <li>
-<p>1 = NRZ, or PAM-2,</p>
+<p>2 levels = NRZ, or PAM-2,</p>
 </li>
 <li>
-<p>2 = PAM-4.</p>
+<p>4 levels = PAM-4; other supported level counts can be entered directly.</p>
 </li>
+</ul>
+<p>Older projects that stored Bits per Symbol are converted to the corresponding
+  level count when loaded.</p>
+<ul>
 <li>
 <p><a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Color">Eye Diagram Color</a> – any 24 bit RGB color can be selected. If the plot is inverted, then this is the color of the eye against a black background. If not inverted, the eye is black against the background color specified.</p>
 </li>
@@ -275,6 +313,15 @@
 <p><a href="22-Eye-Diagram-Properties.html#sub:Scale-Y">Scale Y</a> – determines the initial scaling vertically of the resulting bitmap.</p>
 </li>
 </ul>
+<p><strong>Upsample Method</strong></p>
+<p>The <strong>Upsample Method</strong> selector, immediately above <strong>Recover Clock</strong>, controls
+how the waveform is resampled onto the eye diagram's horizontal pixel grid.
+Choose <strong>sinx</strong> (the default) for sin(x)/x interpolation or <strong>linear</strong> for
+straight-line interpolation between samples. This is a per-eye setting,
+independent of the global waveform interpolation preference, and is saved with
+the eye properties. Changing the method regenerates the cached eye bitmap.
+The exact keywords for text entry or a system-variable binding are <code>SinX</code> and
+<code>Linear</code>; the radio-button captions are <code>sinx</code> and <code>linear</code>.</p>
 <p><strong>Clock Recovery<span id="sub:clock-recovery" data-label="sub:clock-recovery"></span></strong></p>
 <p>Normally, the sample clock is assumed to be perfectly aligned with the clock assumed for the data. In other words, it is assumed that there are exactly a certain number of sample points (not necessarily integer) that make up one unit interval, or one symbol. This usually ensured in the simulation environment. Sometimes, however, waveforms are acquired by an oscilloscope, and there is some, generally small, inaccuracy between the sample clock and the data clock. In this case, drawing the eye will result in a smeared out useless eye.</p>
 <p>When waveforms are acquired by an oscilloscope, setting <a href="22-Eye-Diagram-Properties.html#sub:Recover-Clock">Recover Clock</a> to True enables the simulator to recover the clock for the data, and resample the waveform such that it this clock inaccuracy is removed. In such case, the waveforms are resampled to a sample rate equivalent to two samples per unit interval, and a timing error waveform is generated. To avoid failure from the resampling to reach beyond the extents of the input waveform, set <a href="22-Eye-Diagram-Properties.html#sub:Points-to-Trim">Points to Trim From Both Sides</a> to some number (like 20) to trim the edge points, making the waveform smaller, but avoiding failure.</p>
@@ -295,6 +342,8 @@
 <p>Eyes can be generated from only the input supplied waveform by specifying the <a href="22-Eye-Diagram-Properties.html#sub:Eye-Mode">Eye Mode</a> as ISI Only. Specifying the <a href="22-Eye-Diagram-Properties.html#sub:Eye-Mode">Eye Mode</a> as Jitter &amp; Noise allows for the addition of jitter and noise statistically through the creation of a smoothing kernel.</p>
 <p>The kernel is specified as the convolution of two 2D kernels (to produce a 3D kernel). The vertical 2D kernel is a Gaussian determined by the specified amount of <a href="22-Eye-Diagram-Properties.html#sub:Noise">Noise</a> (in rms voltage). The horizontal 2D kernel is again two kernels convolved with each other horizontally. The first is a Gaussian determined by the amount of <a href="22-Eye-Diagram-Properties.html#sub:Random-Jitter">Random Jitter</a> specified (as rms jitter), and the other is a dual Dirac, where each delta function is <span class="arithmatex">\(1/2\)</span> in area, separated by the amount of <a href="22-Eye-Diagram-Properties.html#sub:Deterministic-Jitter">Deterministic Jitter</a> specified.</p>
 <p>The vertical <a href="22-Eye-Diagram-Properties.html#sub:Noise">Noise</a> is entered as an <strong>Inherent Noise</strong> value. A companion read-only <strong>External Noise</strong> box holds the total integrated output noise computed by a <a href="31-Statistical-Noise-Dialog.html#sub:Statistical-Noise-Analysis">Statistical Noise Analysis</a> for this eye probe. The noise used to build the vertical kernel is the root-sum-square of the two, <span class="arithmatex">\(\sqrt{\mathrm{Inherent\ Noise}^{2}+\mathrm{External\ Noise}^{2}}\)</span>, so any noise integrated by the statistical noise analysis is automatically added to the eye diagram.</p>
+<p>External and total noise are calculated results and are display-only; this is
+different from an editable <strong>Output Variable</strong> in the variables table.</p>
 <p>The desired size of the kernel is such that 10 standard deviations exist on all sides of the kernel. This is for good probability calculations, even when probabilities are low.</p>
 <p>To prevent pathological situations resulting from the incorrect entry of jitter and noise amounts, the resulting kernel is limited in size to the amount specified as the <a href="22-Eye-Diagram-Properties.html#sub:Max-Kernel-Pixels">Max Kernel Pixels</a>.</p>
 <p><strong>Log Intensity</strong></p>
@@ -374,6 +423,52 @@
 </li>
 </ul>
 <p>Note that the best decision point is always calculated and shown in the <a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Vertical/Horizontal">Vertical/Horizontal</a> tab of the <a href="18-Eye-Diagram-Measurements-Dialog.html#sec:Eye-Diagram-Measurements-Dialog">Eye Diagram Measurements Dialog</a>, but if Best Decision Point is chosen, the eye width will be calculated at this vertical location.</p>
+<h3 id="sub:Optical-Measurement-Configuration">Waveform Type and Optical Measurements<a class="headerlink" href="#sub:Optical-Measurement-Configuration" title="Permanent link">&para;</a></h3>
+<p>The <strong>Waveform Type</strong> selector determines measurement units and whether optical
+measurements are applicable. The exact stored and text-entry keywords are:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Keyword</th>
+<th style="text-align: left;">Quantity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>V</code></td>
+<td style="text-align: left;">Voltage.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>A</code></td>
+<td style="text-align: left;">Current.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>W</code></td>
+<td style="text-align: left;">Optical power in watts.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>FW</code></td>
+<td style="text-align: left;">Fractional optical power.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>AW</code></td>
+<td style="text-align: left;">Current proportional to optical power.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>VW</code></td>
+<td style="text-align: left;">Voltage proportional to optical power.</td>
+</tr>
+</tbody>
+</table>
+<p>For <code>W</code>, choose <strong>Transmitter</strong> (<code>Tx</code>) or <strong>Receiver</strong> (<code>Rx</code>). If transmitter
+input power is known, enable <strong>Input Power Available</strong> and enter <strong>Input Power
+(W)</strong>. Its dBm companion is calculated, not an independent editable input.
+These settings allow insertion loss and transmission penalty to be reported
+along with the output power measurements.</p>
+<p>With <strong>Measure Eye Parameters</strong> enabled and successful optical measurements,
+the <a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Optical-Measurements">Optical tab</a>
+is available on the first eye calculation, with or without bitmap caching.
+Recalculating only the eye is not required to enable it.</p>
 <h3 id="pc:Bathtub-Curve-Measurement-Properties">Bathtub Curve Measurement Properties<a class="headerlink" href="#pc:Bathtub-Curve-Measurement-Properties" title="Permanent link">&para;</a></h3>
 <p>When <a href="22-Eye-Diagram-Properties.html#sub:Measure-Bathtub-Curves">Measure Bathtub Curves</a> is set to True, bathtub curves are calculated and accessed through the <a href="16-Eye-Diagram-Dialog.html#Control-Help:Bathtub-Curve">Bathtub Curve</a> command in the <a href="16-Eye-Diagram-Dialog.html#sec:Eye-Diagram-Dialog">Eye Diagram Dialog</a>, and <a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Error-Rates">Error Rates</a> measurements tab in the <a href="18-Eye-Diagram-Measurements-Dialog.html#sec:Eye-Diagram-Measurements-Dialog">Eye Diagram Measurements Dialog</a>.</p>
 <p>The bathtub curve measurement properties are:</p>

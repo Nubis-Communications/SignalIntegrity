@@ -102,6 +102,14 @@
               <ul class="current">
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">Main Schematic Dialog</a>
     <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Schematic-Pages">Schematic Pages</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#sub:Import-Export-Schematic-Pages">Importing and Saving Pages</a>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Schematic-Inline-Editing">Editing Text on the Schematic</a>
+    </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:File">File</a>
         <ul>
     <li class="toctree-l3"><a class="reference internal" href="#Control-Help:Open-Recent-File">Open Recent File</a>
@@ -152,6 +160,12 @@
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:Parts">Parts</a>
         <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#adding-text-and-images">Adding Text and Images</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#add-text-box">Add Text Box</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#add-image">Add Image</a>
+    </li>
     <li class="toctree-l3"><a class="reference internal" href="#Control-Help:Add-Part">Add Part</a>
     </li>
     <li class="toctree-l3"><a class="reference internal" href="#Control-Help:Add-Net-Name">Add Net Name</a>
@@ -201,6 +215,10 @@
     <li class="toctree-l3"><a class="reference internal" href="#Control-Help:Zoom-Out">Zoom Out</a>
     </li>
     <li class="toctree-l3"><a class="reference internal" href="#Control-Help:Pan">Pan</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#view-docked-results">View Docked Results</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#docked-results">Docked Results</a>
     </li>
         </ul>
     </li>
@@ -391,15 +409,118 @@
 <p><a href="15-Main-Schematic-Dialog.html#sub:View">View</a> – tasks for controlling the view of the schematic.</p>
 </li>
 <li>
+<p><a href="15-Main-Schematic-Dialog.html#docked-results">Docked Results</a> – browse and reopen calculation results.</p>
+</li>
+<li>
 <p><a href="15-Main-Schematic-Dialog.html#sub:Calculate">Calculate</a> – tasks for performing calculations on the schematic.</p>
 </li>
 <li>
 <p><a href="15-Main-Schematic-Dialog.html#sub:Variables">Variables</a> – tasks for dealing with schematic variables.</p>
 </li>
 <li>
+<p><a href="15-Main-Schematic-Dialog.html#sub:Schematic-Pages">Pages</a> - tasks for organizing one circuit across schematic tabs.</p>
+</li>
+<li>
 <p><a href="15-Main-Schematic-Dialog.html#sub:Help">Help</a> – tasks dealing with the help system.</p>
 </li>
 </ul>
+<h2 id="sub:Schematic-Pages">Schematic Pages<a class="headerlink" href="#sub:Schematic-Pages" title="Permanent link">&para;</a></h2>
+<p>A project can contain several schematic pages, selected using the tabs above the
+canvas. <strong>Main</strong> is the initial page. All pages form <strong>one circuit</strong>: calculation,
+simulation, noise analysis, and eye generation use devices on every page, not
+just the visible tab. Pages are not separate simulations or hierarchical
+subcircuits.</p>
+<p><img alt="Illustration of page-local wires and a shared named net" src="media/SchematicPages.svg" /></p>
+<p>Wires and coincident pins connect only within their own page. To connect pages,
+place <a href="23-Built-in-Devices-Parts.html#device:Net-Name">Net Name</a> elements with the
+same name at the desired nodes. Equal coordinates on different pages do not
+connect. Conversely, matching net names connect throughout the project; use
+different net names for circuits you intend to keep separate.</p>
+<p>System variables, equations, calculation properties, and post-processing are
+shared. Reference designators and port numbers must be unique across the entire
+project. Each page retains its drawing position, grid, devices, wires, and
+annotations.
+Legacy single-page projects open as a Main tab without changing their circuit.</p>
+<p>Use the <strong>Pages</strong> menu or right-click the tab strip:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Command</th>
+<th style="text-align: left;">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Add Page</td>
+<td style="text-align: left;">Adds an empty page with the name you enter.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rename Page</td>
+<td style="text-align: left;">Changes the selected page's name.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Duplicate Page</td>
+<td style="text-align: left;">Copies the page, assigning unique device references and port numbers. Named nets retain their names, so the copy can remain connected to the original circuit.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Delete Page</td>
+<td style="text-align: left;">Removes the page and its drawing after confirmation. The last remaining page cannot be deleted.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Add Page from Project...</td>
+<td style="text-align: left;">Copies the first page of another saved project into a new tab.</td>
+</tr>
+</tbody>
+</table>
+<p>Drag a tab left or right to reorder pages. Page creation, duplication, deletion,
+renaming, and reordering support Undo/Redo and are saved with the project.
+Read-only projects allow tab selection but not page editing.</p>
+<h3 id="sub:Import-Export-Schematic-Pages">Importing and Saving Pages<a class="headerlink" href="#sub:Import-Export-Schematic-Pages" title="Permanent link">&para;</a></h3>
+<p>Save the destination project before importing a page. In addition to
+<strong>Pages &gt; Add Page from Project...</strong>, the context menu on an existing tab offers
+<strong>Import Page from Project...</strong> and <strong>Save Page to Project...</strong>.</p>
+<ul>
+<li><strong>Import Page from Project...</strong> copies the source project's <strong>first page</strong>
+  onto the chosen destination page. It enters placement mode: click to place
+  the imported devices and wires, or press Escape to cancel. It does not replace
+  the page's existing drawing.</li>
+<li><strong>Add Page from Project...</strong> creates a new tab rather than entering placement
+  mode.</li>
+<li>Both import commands offer independent <strong>System variables</strong> and <strong>Equations
+  script</strong> checkboxes, initially unchecked. Imported equations are appended to
+  the destination's shared script. When variables are selected, duplicate
+  system-variable names are reported as an error rather than silently replacing
+  existing variables.</li>
+<li>Imported device references and port numbers are adjusted to avoid collisions
+  across all destination pages. Configuration references to renamed probes are
+  updated; if a probe name is supplied through a system-variable binding, import
+  the variables that own that binding too.</li>
+<li>Relative file references are rebased so they still refer to the same files.
+  Import copies the drawing, not its dependency files; use an archive to
+  distribute the complete project.</li>
+<li><strong>Save Page to Project...</strong> writes that page as a standalone, single-page
+  project, including the shared variables, equations, and calculation settings.
+  Other page drawings are omitted. Connections that relied on a named net on
+  another page therefore need an appropriate source or termination in the
+  exported project. File paths are rebased for the destination folder.</li>
+</ul>
+<h2 id="sub:Schematic-Inline-Editing">Editing Text on the Schematic<a class="headerlink" href="#sub:Schematic-Inline-Editing" title="Permanent link">&para;</a></h2>
+<p>Click the text of a visible system variable, device variable, or editable device
+property to edit that value without opening the full properties dialog. Clicking
+the device body still selects the device. Reference designators and other
+non-value labels are not edited this way.</p>
+<p>Enter or Tab accepts the value; Escape cancels. Numeric values use the normal
+entry conventions, including SI prefixes where applicable. A variable reference
+is entered as <code>=name</code>. File-valued entries include a Browse button; ordinary
+device properties with fixed choices use a selection list.</p>
+<p>Eye and statistical-noise configuration properties can also be shown and edited
+here. First enable their visibility in the
+<a href="21-Eye-Diagram-Properties-Dialog.html#sub:Configuration-Fields">configuration dialog</a>.
+Configuration values use text entry even for enums, with exact accepted keywords
+listed in the tooltip. Their labels appear below the existing device properties
+and variables, keeping the reference designator above the configuration fields.
+Calculated configuration results are display-only. Inline editing is disabled
+in read-only projects; accepted edits participate in Undo/Redo.</p>
 <h2 id="sub:File">File<a class="headerlink" href="#sub:File" title="Permanent link">&para;</a></h2>
 <p>File tasks are a category in the <a href="15-Main-Schematic-Dialog.html#sec:Main-Schematic-Dialog">Main Schematic Dialog</a>. They are broken into two basic areas:</p>
 <ul>
@@ -639,7 +760,11 @@
 </tbody>
 </table>
 <p>This saves the project to the disk with the current file name of the project in use.</p>
-<p>It overwrites the existing file.</p>
+<p>It overwrites the existing file. If calculation results are present, the save
+asks whether to include them in the project. Choose <strong>Yes</strong> to store the results
+with the project, <strong>No</strong> to save without them, or <strong>Cancel</strong> to stop the save.
+Saved results reopen in the <a href="15-Main-Schematic-Dialog.html#docked-results">Docked Results</a>
+panel when the project is opened.</p>
 <h3 id="Control-Help:Save-As-Project">Save Project As…<a class="headerlink" href="#Control-Help:Save-As-Project" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -989,6 +1114,8 @@
 <p><a href="15-Main-Schematic-Dialog.html#Control-Help:Cut-Selected">Cut Selected</a></p>
 </li>
 </ul>
+<p>The standard <strong>Paste</strong> command also accepts supported text or images from the
+system clipboard; see <a href="15-Main-Schematic-Dialog.html#adding-text-and-images">Adding Text and Images</a>.</p>
 <p>The undo and redo tasks depend on the <a href="15-Main-Schematic-Dialog.html#sub:History-Buffer">History Buffer</a> which records the state of the schematic at various events.</p>
 <h3 id="sub:History-Buffer">History Buffer<a class="headerlink" href="#sub:History-Buffer" title="Permanent link">&para;</a></h3>
 <p>The <strong><em>SignalIntegrityApp</em></strong> maintains a buffer containing the history of changes made to the project since the application started.</p>
@@ -1168,7 +1295,15 @@
 <p>This command is available whenever a device is selected, a wire is selected, or if multiple items are selected. Which of these states is shown in the status message area.</p>
 <p>The items selected to be cut are shown as blue items in the schematic.</p>
 <p>When invoked, the selections are copied to memory and removed from the schematic and the mouse cursor changes to a finger indicating that the new copied parts will be placed where the finger points on the next mouse click.</p>
-<p>This command is also available by right clicking while multiple devices are selected through a context sensitive menu.</p>
+<p>This command also works when only one device is selected. Right-click the
+selected device or a multiple-item selection and choose <strong>Cut Selected</strong> from
+the context menu. You can switch pages before placing the cut items.</p>
+<p>When a text or image annotation is selected, <strong>Duplicate Selected</strong> (Ctrl+C)
+copies it for placement, and <strong>Cut Selected</strong> (Ctrl+X) removes it for placement.
+Copying an annotation also places its text or image on the system clipboard.
+Use <strong>Paste</strong> (Ctrl+V) on the schematic to place supported text or an image
+copied from another application. While text is being entered in an editor,
+Ctrl+V pastes into that editor instead.</p>
 <h2 id="sub:Parts">Parts<a class="headerlink" href="#sub:Parts" title="Permanent link">&para;</a></h2>
 <p>The Parts tasks are a category in the <a href="15-Main-Schematic-Dialog.html#sec:Main-Schematic-Dialog">Main Schematic Dialog</a> for adding all elements of the schematic (except the connection <a href="15-Main-Schematic-Dialog.html#sub:Wires">Wires</a>). All elements of the schematic are parts, but some parts are special and can be added more easily through menu commands:</p>
 <ul>
@@ -1177,6 +1312,12 @@
 </li>
 <li>
 <p><a href="15-Main-Schematic-Dialog.html#Control-Help:Add-Net-Name">Add Net Name</a> – Adds a <a href="23-Built-in-Devices-Parts.html#device:Net-Name">Net Name</a> to the schematic.</p>
+</li>
+<li>
+<p><a href="15-Main-Schematic-Dialog.html#add-text-box">Add Text Box</a> – Adds a formatted text annotation.</p>
+</li>
+<li>
+<p><a href="15-Main-Schematic-Dialog.html#add-image">Add Image</a> – Embeds an image annotation in the project.</p>
 </li>
 </ul>
 <p>The remaining add tasks are for adding special parts used for specific applications:</p>
@@ -1221,6 +1362,78 @@
 <p><a href="15-Main-Schematic-Dialog.html#Control-Help:Flip-Vertically">Flip Vertically</a></p>
 </li>
 </ul>
+<h3 id="adding-text-and-images">Adding Text and Images<a class="headerlink" href="#adding-text-and-images" title="Permanent link">&para;</a></h3>
+<p>Text boxes and images are annotations on the schematic, not circuit devices.
+They are saved with their page and do not affect calculations. Add them from
+the <strong>Parts</strong> menu or the canvas context menu. An annotation is placed by
+clicking on the canvas after its settings or image file have been chosen.</p>
+<p>For a text box, enter the text and choose its font family, size, bold/italic
+style, and color. Select and drag the box to move it. Drag its lower-right
+handle to change its width; the height adjusts to fit the wrapped text.
+Double-click a selected text box, or choose <strong>Edit Text</strong> from its context
+menu, to change its contents or formatting.</p>
+<p>For an image, choose a supported image file (PNG, JPEG, GIF, BMP, or TIFF).
+The image data is embedded in the project, so the project does not depend on
+the original image file after insertion. Select and drag the image to move it;
+drag its lower-right handle to resize it while preserving its aspect ratio.
+Use <strong>Delete Selected</strong> to remove an annotation.</p>
+<p>The schematic's <strong>Paste</strong> command also places text or an image copied to the
+system clipboard. The annotation is positioned with the pointer and placed by
+clicking the canvas. Copying a selected annotation with <strong>Duplicate Selected</strong>
+or cutting it with <strong>Cut Selected</strong> instead places a copy of that selection
+for placement.</p>
+<h3 id="add-text-box">Add Text Box<a class="headerlink" href="#add-text-box" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;"><em>Dialog</em></th>
+<th style="text-align: center;"><a href="15-Main-Schematic-Dialog.html#sec:Main-Schematic-Dialog">Main Schematic Dialog</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><em>Menu System</em></td>
+<td style="text-align: center;"><a href="15-Main-Schematic-Dialog.html#sub:Parts">Parts</a> Add Text Box</td>
+</tr>
+<tr>
+<td style="text-align: center;"><em>Key Binding</em></td>
+<td style="text-align: center;">None</td>
+</tr>
+<tr>
+<td style="text-align: center;"><em>Availability</em></td>
+<td style="text-align: center;">In a writable project</td>
+</tr>
+</tbody>
+</table>
+<p>Opens the text-box editor and then enters placement mode. See
+<a href="15-Main-Schematic-Dialog.html#adding-text-and-images">Adding Text and Images</a>
+for editing and placement details.</p>
+<h3 id="add-image">Add Image<a class="headerlink" href="#add-image" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;"><em>Dialog</em></th>
+<th style="text-align: center;"><a href="15-Main-Schematic-Dialog.html#sec:Main-Schematic-Dialog">Main Schematic Dialog</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><em>Menu System</em></td>
+<td style="text-align: center;"><a href="15-Main-Schematic-Dialog.html#sub:Parts">Parts</a> Add Image</td>
+</tr>
+<tr>
+<td style="text-align: center;"><em>Key Binding</em></td>
+<td style="text-align: center;">None</td>
+</tr>
+<tr>
+<td style="text-align: center;"><em>Availability</em></td>
+<td style="text-align: center;">In a writable project</td>
+</tr>
+</tbody>
+</table>
+<p>Prompts for an image file and then enters placement mode. See
+<a href="15-Main-Schematic-Dialog.html#adding-text-and-images">Adding Text and Images</a>
+for supported formats and placement details.</p>
 <h3 id="Control-Help:Add-Part">Add Part<a class="headerlink" href="#Control-Help:Add-Part" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1942,6 +2155,9 @@
 <li>
 <p><a href="15-Main-Schematic-Dialog.html#Control-Help:Pan">Pan</a>.</p>
 </li>
+<li>
+<p><a href="15-Main-Schematic-Dialog.html#docked-results">Docked Results</a>.</p>
+</li>
 </ul>
 <p>The drawing canvas starts out with a grid size of 32 pixels per grid point with grid origin at the upper left edge of the drawing canvas.</p>
 <h3 id="Control-Help:Zoom-In">Zoom In<a class="headerlink" href="#Control-Help:Zoom-In" title="Permanent link">&para;</a></h3>
@@ -2045,6 +2261,51 @@
 <p>It’s kind of like selecting everything and moving it, but instead of moving the elements in the drawing, the coordinates of the origin are modified instead.</p>
 <p>When you invoke panning, the panning toolbar button stays down and the status message area shows Panning. The cursor changes to a panning symbol. You then pan by holding down the left mouse button and dragging the drawing origin relative to where the mouse button was pressed.</p>
 <p>Releasing the mouse button or right clicking or pressing escape turns off panning.</p>
+<h3 id="view-docked-results">View Docked Results<a class="headerlink" href="#view-docked-results" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;"><em>Dialog</em></th>
+<th style="text-align: center;"><a href="15-Main-Schematic-Dialog.html#sec:Main-Schematic-Dialog">Main Schematic Dialog</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><em>Menu System</em></td>
+<td style="text-align: center;"><a href="15-Main-Schematic-Dialog.html#sub:View">View</a> View Docked Results</td>
+</tr>
+<tr>
+<td style="text-align: center;"><em>Key Binding</em></td>
+<td style="text-align: center;">None</td>
+</tr>
+<tr>
+<td style="text-align: center;"><em>Availability</em></td>
+<td style="text-align: center;">Always</td>
+</tr>
+</tbody>
+</table>
+<p>Show or hide the results panel at the right side of the schematic. The panel
+appears when results are available; hiding it does not clear them. The panel
+can also be collapsed to its narrow strip or resized by dragging its left
+edge.</p>
+<h3 id="docked-results">Docked Results<a class="headerlink" href="#docked-results" title="Permanent link">&para;</a></h3>
+<p>The results panel organizes available calculation output in expandable
+branches. Click an entry to open its viewer; for example, simulation waveforms,
+transfer parameters, eye diagrams and measurements, noise results, and
+s-parameters each open in their corresponding result windows. Expand a branch
+to open a specific waveform or measurement. <strong>Expand All</strong>/<strong>Collapse All</strong>
+controls the branches.</p>
+<ul>
+<li><strong>Open All Results</strong> opens the top-level result windows.</li>
+<li><strong>Close All Results</strong> closes result windows but leaves the result list and
+  calculation data available.</li>
+<li><strong>Clear All Results</strong> closes the windows and removes the current results
+  after confirmation. The next calculation also replaces the current results.</li>
+</ul>
+<p>To keep results with a project, save it and choose <strong>Yes</strong> when prompted to
+save calculation results. Results are stored in the project file and restored
+to this panel when that project is reopened. Choosing <strong>No</strong> saves the project
+without the results.</p>
 <h2 id="sub:Calculate">Calculate<a class="headerlink" href="#sub:Calculate" title="Permanent link">&para;</a></h2>
 <p>The Calculate tasks are a category in the <a href="15-Main-Schematic-Dialog.html#sec:Main-Schematic-Dialog">Main Schematic Dialog</a> for dealing calculations for the <strong><em>SignalIntegrityApp</em></strong> applications:</p>
 <ul>
@@ -2606,42 +2867,53 @@
 </tr>
 </tbody>
 </table>
-<p>Invoking the Schematic Variables brings up a dialog containing the currently defined variables. If none have been defined, the dialog looks like this:</p>
-<div class="center">
-
-<img src="media/SchematicVariablesDialogNone.png" alt="SchematicVariablesDialogNone" width="69" height="97" />
-
-</div>
-
-<p>If there are variables defined, the dialog looks something like shown in the example below:</p>
-<div class="center">
-
-<img src="media/schematicvariablesdialog.png" alt="schematicvariablesdialog" width="731" height="199" />
-
-</div>
-
-<p>These are global variables defined for the entire system.</p>
-<p>From within this dialog, you can:</p>
-<ul>
-<li>
-<p><a href="15-Main-Schematic-Dialog.html#par:Add-Schematic-Variable">Add Schematic Variable</a>– Add a variable by pressing <img src="media/edit-add-2.png" alt="edit-add-2" width="16" height="16" />.</p>
-</li>
-<li>
-<p><a href="15-Main-Schematic-Dialog.html#par:Edit-the-Value">Edit the Value</a> – Edit the value of a variable by entering a new value in the entry box.</p>
-</li>
-<li>
-<p><a href="15-Main-Schematic-Dialog.html#par:Edit-a-Variable">Edit a Variable</a> – Edit a variable definition by pressing <img src="media/edit-3.png" alt="edit-3" width="16" height="16" /> next to the desired variable.</p>
-</li>
-<li>
-<p>Delete a Variable – Delete a variable by pressing <img src="media/edit-delete-6.png" alt="edit-delete-6" width="16" height="16" /> next to the desired variable.</p>
-</li>
-<li>
-<p>Move a Variable Up – Move a variable up in the list by pressing <img src="media/up.png" alt="up" width="16" height="16" /> next to the desired variable.</p>
-</li>
-<li>
-<p>Move a Variable Down – Move a variable down in the list by pressing <img src="media/down.png" alt="down" width="16" height="16" /> next to the desired variable.</p>
-</li>
-</ul>
+<p>The dialog uses one scrollable table with <strong>Show</strong>, <strong>Name</strong>, <strong>Value</strong>, <strong>Units</strong>,
+<strong>Type</strong>, and <strong>Description</strong> columns, instead of a separate set of controls for
+every variable. These are global variables shared by all schematic pages.
+Device Variables dialogs use the same table for a device's own interface.</p>
+<p><img alt="Illustration of the variables table and selected-row actions" src="media/VariablesTable.svg" /></p>
+<p>Select a row, then use the shared toolbar or these shortcuts:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Task</th>
+<th style="text-align: left;">Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Add a variable</td>
+<td style="text-align: left;">Add button or Insert.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Edit its value</td>
+<td style="text-align: left;">Double-click the Value cell, or press Enter or F2 on the selected row.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Edit its definition</td>
+<td style="text-align: left;">Edit button, Ctrl+E, or double-click another data column.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Show/hide its schematic label</td>
+<td style="text-align: left;">Click the Show cell, or press Space on the selected row.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Delete</td>
+<td style="text-align: left;">Delete button or Delete key.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Move up/down</td>
+<td style="text-align: left;">Arrow buttons or Ctrl+Up / Ctrl+Down.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Browse for a file</td>
+<td style="text-align: left;">Browse button; available when the selected variable's type is file.</td>
+</tr>
+</tbody>
+</table>
+<p>The editor shows the full value even when the displayed text is truncated.
+Output variables remain editable; <strong>Output Variable</strong> identifies a value that
+equations or a processor may update, not a read-only restriction.</p>
 <h4 id="par:Add-Schematic-Variable">Add Schematic Variables<a class="headerlink" href="#par:Add-Schematic-Variable" title="Permanent link">&para;</a></h4>
 <p>Note that it is rare to add a schematic variable directly. Most variables are added as a result of the <a href="15-Main-Schematic-Dialog.html#Control-Help:Parameterize-Project">Parameterize Schematic</a> command, or by issuing Parameterize Project from the variables dialog for a device.</p>
 <p>Pressing <img src="media/edit-add-2.png" alt="edit-add-2" width="16" height="16" /> in the Variables dialog pops up a new dialog containing the properties of the variable to add:</p>
@@ -2684,12 +2956,16 @@
 <h4 id="par:Edit-the-Value">Edit the Value of a Variable<a class="headerlink" href="#par:Edit-the-Value" title="Permanent link">&para;</a></h4>
 <div class="center">
 
-<img src="media/schematicvariablesdialog.png" alt="schematicvariablesdialog" width="731" height="199" />
+<img src="media/VariablesTable.svg" alt="Illustration of editing a selected variable's Value cell" width="900" />
 
 </div>
 
-<p>When in the schematic variable dialog, enter variables directly in the entry box. If they have units, you should use SI units. For example, the capacitance 10 pF can be entered as 10p.</p>
-<p>Files will have a browse button that allows you to browse to the file chosen.</p>
+<p>Edit the Value cell in the variables table. Enter or Tab accepts the edit;
+Escape cancels. For numeric variables with units, SI prefixes are accepted:
+for example, capacitance 10 pF can be entered as <code>10p</code>.</p>
+<p>File variables can be edited as text or selected with the shared Browse button.
+Visible values can also be edited directly on the
+<a href="15-Main-Schematic-Dialog.html#sub:Schematic-Inline-Editing">schematic surface</a>.</p>
 <h4 id="par:Edit-a-Variable">Edit a Variable Definition<a class="headerlink" href="#par:Edit-a-Variable" title="Permanent link">&para;</a></h4>
 <div class="center">
 
@@ -2697,7 +2973,10 @@
 
 </div>
 
-<p>Pressing <img src="media/edit-3.png" alt="edit-3" width="16" height="16" /> next to the desired variable allows you to edit the definition. See <a href="15-Main-Schematic-Dialog.html#par:Add-Schematic-Variable">Add Schematic Variable</a> for a discussion of these entries.</p>
+<p>Select the variable and press the Edit toolbar button or Ctrl+E to edit its
+definition. See <a href="15-Main-Schematic-Dialog.html#par:Add-Schematic-Variable">Add Schematic Variable</a>
+for a discussion of these entries. Renaming a system variable updates device
+property, device-variable, and configuration-field references on every page.</p>
 <h3 id="Control-Help:Edit-Schematic-Equations">Schematic Equations<a class="headerlink" href="#Control-Help:Edit-Schematic-Equations" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

@@ -229,6 +229,10 @@
 <p>Parallel execution, however, is not free. Before the workers can begin, a pool of worker processes must be started, and the problem must be shipped to them &ndash; this requires making a copy of the system description and every per-frequency matrix and transmitting it to each process. For the vast majority of real problems, the per-frequency solve is cheap relative to this setup cost, so running serially is actually <strong>faster</strong>. Parallel execution only pays off for large, expensive problems &ndash; for example, those with many frequency points and/or large, tightly-coupled circuits.</p>
 <p>For this reason, enabling parallelization is best thought of as granting <em>permission</em> rather than issuing a <em>command</em>. Even when parallelization is allowed, a built-in cost model estimates the serial cost of each solve and only distributes the work across cores when it predicts that doing so will actually be worthwhile. Small problems continue to run serially even with the feature enabled.</p>
 <p>When the calculation does run in parallel, it uses a number of worker processes appropriate to the machine (typically the number of available processor cores). The final results are identical, to within numerical precision, to those produced by a serial calculation; only the wall-clock time changes.</p>
+<p>Workers receive the current application's numerical preferences when the pool
+is initialized, rather than relying on separate worker defaults. Settings such
+as condition-number checking and multi-port tee handling therefore remain
+consistent with the serial calculation.</p>
 <h2 id="sub:Enabling-Parallel-Calculations">Enabling Parallel Calculations<a class="headerlink" href="#sub:Enabling-Parallel-Calculations" title="Permanent link">&para;</a></h2>
 <p>Parallelization is gated by <strong>two</strong> settings, and it is permitted only when <strong>both</strong> of them are enabled:</p>
 <ol>

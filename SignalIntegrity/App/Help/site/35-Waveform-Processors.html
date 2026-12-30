@@ -182,6 +182,26 @@
               <ul class="current">
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">Waveform Processors</a>
     <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#add-a-processor">Add a Processor</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#script-editor">Script Editor</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#script-interface">Script Interface</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#persistent-output-variables">Persistent Output Variables</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#input-noise-spectra">Input Noise Spectra</a>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Scripted-Equalizer-Training">Equalizer Training and Replay</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#interface-metadata">Interface Metadata</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#import-variables">Import Variables</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#results-and-linearization">Results And Linearization</a>
+    </li>
     </ul>
                 </li>
               </ul>
@@ -209,8 +229,6 @@
             <div class="section" itemprop="articleBody">
               
                 <h1 id="sec:Waveform-Processors">Waveform Processors<a class="headerlink" href="#sec:Waveform-Processors" title="Permanent link">&para;</a></h1>
-<p>A waveform processor is a simulation device that transforms measured circuit</p>
-<h1 id="sec:Waveform-Processors">Waveform Processors<a class="headerlink" href="#sec:Waveform-Processors" title="Permanent link">&para;</a></h1>
 <p>A waveform processor is a simulation device that transforms measured circuit
 waveforms and uses the transformed waveforms as sources on subsequent processing
 iterations. It is an application-level device, not a standalone component in
@@ -223,8 +241,22 @@ script's interface block. In either case, the script text is embedded in the
 project; the project does not depend on the selected script file remaining at
 its original path.</p>
 <p>The processor symbol places input pins down its left side and output pins down
-its right side. Port counts are at least one. Changing counts preserves the
+its right side. There must be at least one input; the output count can be zero.
+Changing counts preserves the
 device's position and orientation.</p>
+<p>The <strong>element state</strong> property follows the S-parameter-device rules:</p>
+<ul>
+<li>Leave it empty for normal script processing.</li>
+<li><code>disabled</code> removes the device from the circuit and skips its script, noise
+  inputs, and output-variable updates. The symbol is shown in salmon.</li>
+<li><code>thru</code> replaces it with a passive ideal thru; <code>thru_wires</code> replaces it with
+  wires and shows the bypass symbol in salmon. Neither runs the script.</li>
+</ul>
+<p>Thru conversion requires an even total port count, as for S-parameter devices.
+It pairs the first half of the numbered ports with the second half, preserving
+their schematic locations. With an odd total (including a one-input,
+zero-output trainer), thru conversion is ignored and processing remains active;
+use <code>disabled</code> to turn that processor off. The state is stored in the project.</p>
 <h2 id="script-editor">Script Editor<a class="headerlink" href="#script-editor" title="Permanent link">&para;</a></h2>
 <p>Open the device properties and choose <strong>Edit Script</strong>, or right-click a writable
 processor in the schematic and choose <strong>Edit Script</strong>. The editor's <strong>File</strong> menu
@@ -255,12 +287,138 @@ waveform operations. For example, a two-input, two-output processor might use:</
 <pre><code class="language-python">output_waveform_1 = (input_waveform_1 - input_waveform_2) * gain
 output_waveform_2 = input_waveform_1 * gain
 </code></pre>
-<p>The same script is evaluated for each dependent output waveform on each
-iteration. Keep transforms free of side effects, and assign all declared outputs
-on every run.</p>
+<p>The script is evaluated once per processor on each iteration, returning all its
+waveforms and output variables together. Assign all declared waveform outputs on
+every run.</p>
+<p>Processor input ordering follows the device's pin numbers, including processors
+on other schematic pages. Internal source and noise ordering are preserved when
+system-variable feedback rebuilds the circuit.</p>
+<p>A processor with zero output ports still executes once per processing iteration.
+It can analyze its input waveforms and noise spectra and update persistent output
+variables without assigning any <code>output_waveform_*</code> values. No source or visible
+waveform is generated. Such a processor also permits simulation without a separate
+output probe. Script-editor previews execute it without displaying a waveform.</p>
+<h3 id="persistent-output-variables">Persistent Output Variables<a class="headerlink" href="#persistent-output-variables" title="Permanent link">&para;</a></h3>
+<p>Mark a device variable as <strong>Output Variable</strong> in the variable editor, or set
+<code>"read_only": true</code> in its interface metadata, to use it as persistent script
+state. Its current value is passed into the script like any other device
+variable. After a successful execution, the returned value is stored back in
+that device variable and supplied to the next iteration. Changes to input-only
+variables inside the script are not stored.</p>
+<p>Despite the legacy metadata name <code>read_only</code>, output variables can be edited in
+the variables table and on the schematic. A subsequent script execution can
+overwrite an edited value.</p>
+<p>For example, define <code>dfe_tap</code> as a float output variable initially set to <code>0</code>,
+and <code>optimize</code> as an integer input variable:</p>
+<pre><code class="language-python">if optimize:
+    dfe_tap = 0.1  # Use the adaptation result here.
+output_waveform_1 = input_waveform_1 - dfe_tap
+</code></pre>
+<p>The next execution receives <code>dfe_tap == 0.1</code>. Normal project <strong>Save</strong> stores the
+updated value in the project file. Simulation does not automatically save the
+project to disk. Set <code>optimize</code> to <code>0</code> to reuse the saved setting without
+recalculating it; output variables may be left unchanged by the script.</p>
+<p>Returned numeric values must match the declared interface and destination types;
+fractional integer outputs are rejected. For coefficient lists, use a string
+variable, store
+<code>repr(list_of_taps)</code>, and read it with <code>ast.literal_eval</code>. If an output variable
+contains <code>=system_variable</code>, the resolved system-variable value is passed in,
+and the returned value updates that system variable. The device's reference is
+preserved for subsequent iterations and project saves. For example, an output
+named <code>X</code> set to <code>=Y</code> receives <code>0.3</code> when system variable <code>Y</code> is <code>0.3</code>. Returning
+<code>X = 0.4</code> updates <code>Y</code> to <code>0.4</code>; the schematic displays <code>X=Y (0.4)</code>. Normal project
+Save stores both the reference and <code>Y</code>'s updated value.</p>
+<p>After each processor pass, the simulator compares hashes of the system-variable
+values before and after script execution. A change reruns the system equations,
+regenerates device/source definitions and transfer matrices, and adds one waveform
+processing iteration. Existing processor output waveforms and learned variables
+are preserved across this rebuild. Unchanged values, including equivalent numeric
+spellings such as <code>1</code> and <code>1.0</code>, and changes to unlinked device output variables do
+not trigger a rebuild.</p>
+<p>The <strong>Maximum Processing Iterations</strong> preference limits these extra iterations,
+even when <strong>Stop On Convergence</strong> is off. Waveform convergence cannot stop a pass
+whose system variables changed. If they still change at the limit, simulation
+fails rather than returning waveforms from an outdated system definition.
+These preferences are described in
+<a href="29-Preferences.html#sub:Waveform-Processing-Iterations">Waveform Processing Iterations</a>.</p>
+<p>Script errors, missing outputs, and invalid numeric output variables leave that
+execution's saved values unchanged. Script-editor debug runs and automatic
+previews use copied device and system variables and do not modify saved state.</p>
+<h3 id="input-noise-spectra">Input Noise Spectra<a class="headerlink" href="#input-noise-spectra" title="Permanent link">&para;</a></h3>
+<p>Each input also receives an independent <code>SpectralDensity</code> object as
+<code>input_noise_1</code>, <code>input_noise_2</code>, and so on. <code>Values()</code> gives amplitude density
+in V/sqrt(Hz), <code>Frequencies()</code> gives Hz, and <code>TotalRMS()</code> gives integrated volts.
+The simulator calculates these spectra before the processor scripts on each
+iteration, using the current waveforms and the simulation calculation frequency
+grid. Inputs without noise receive a zero spectrum, not <code>None</code>. Editor previews
+use zero spectra on their example waveforms' frequency grid.</p>
 <p>Scripts run with Python <code>exec</code> and are not sandboxed. The active project folder
 is added to Python's import path, so a script can import a trusted helper module
 stored beside the project. Only run scripts you trust.</p>
+<h2 id="sub:Scripted-Equalizer-Training">Equalizer Training and Replay<a class="headerlink" href="#sub:Scripted-Equalizer-Training" title="Permanent link">&para;</a></h2>
+<p>Waveform processors can implement blind PAM equalizer training without a known
+transmitted pattern. A useful arrangement is a zero-output trainer that observes
+the received waveform and writes settings into shared system variables, followed
+by ordinary circuit CTLE/FFE devices and a scripted DFE.</p>
+<p><img alt="Illustration of a zero-output trainer feeding settings to CTLE, FFE, and DFE" src="media/EqualizerTraining.svg" /></p>
+<p>The repository's <code>Test/TestSignalIntegrity/TestEqualizer/TestEqualizer.si</code>
+illustrates both a combined equalizer processor and a separate trainer/CTLE/FFE/
+DFE chain. The scripts are embedded in that example project; <strong>DFE is not a
+separate built-in part in the Add Part palette</strong>. Create a scripted processor or
+import an appropriate script interface when using this arrangement.</p>
+<p>The example's controls include:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>train_equalizer</code></td>
+<td style="text-align: left;"><code>True</code> learns settings; <code>False</code> applies the supplied settings without optimization.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>consider_noise</code></td>
+<td style="text-align: left;">Includes the filtered input noise in the fitting objective when <code>True</code>. Turning it off uses signal error alone.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GDC_choices</code>, <code>GDC2_choices</code></td>
+<td style="text-align: left;">Python lists of CTLE gain candidates in dB. Candidate combinations are compared on held-out validation data.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>num_ffe_taps</code>, <code>num_precursor_taps</code>, <code>num_dfe_taps</code></td>
+<td style="text-align: left;">Training tap counts and FFE precursor placement.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>max_dfe_tap</code></td>
+<td style="text-align: left;">Bound on the magnitude of learned DFE coefficients, not a replacement for the saved coefficients in replay mode.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>*_input</code>, <code>*_output</code></td>
+<td style="text-align: left;">Supplied and learned gains, tap lists, normalization, bias, and sampling delay. Link outputs to system variables using <code>=name</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <strong>Output Variable</strong> for learned settings and normal project Save to persist
+them. Change <code>train_equalizer</code> to <code>False</code> to reuse those settings. Normalization,
+bias, and sampling delay are part of the learned state, not just the tap lists.
+Updating linked system variables causes another waveform pass through the newly
+configured circuit.</p>
+<p>The example DFE consumes the waveform <strong>after</strong> the physical CTLE and FFE.
+Its <code>ffe_taps_input</code> is used only to account for the upstream FFE's summed gain
+in offset normalization; it does not apply another FFE. Its <code>train_sample_time</code>
+option optimizes decision timing using the supplied DFE taps, without retraining
+those taps. <code>sample_time_output</code> is the applied waveform delay in seconds,
+normalized to one UI; feed it back into <code>sample_time_input</code> to replay that timing.</p>
+<p>Training cost depends on the script, candidate count, tap count, and number of
+symbols. A larger CTLE candidate grid requires more fits. To bound training cost,
+a script can expose separate training and validation UI counts as interface
+variables, keeping validation distinct from fitting. Such counts are
+<strong>script-defined</strong>, not global simulator preferences: their names and defaults
+must be declared by that script. <strong>Maximum Processing Iterations</strong> limits
+waveform/feedback passes; it does not limit the symbols examined within a fit.</p>
 <h2 id="interface-metadata">Interface Metadata<a class="headerlink" href="#interface-metadata" title="Permanent link">&para;</a></h2>
 <p>The comment-delimited metadata block describes the processor interface. Each
 line inside the block must remain a Python comment, so the script can be executed
@@ -286,8 +444,8 @@ normally:</p>
 # Python script follows the metadata block.
 output_waveform_1 = input_waveform_1 * gain
 </code></pre>
-<p>The block must occur once and declare <code>version</code> 1, positive integer input and
-output counts, and a <code>variables</code> list. Every variable requires <code>name</code>, <code>type</code>,
+<p>The block must occur once and declare <code>version</code> 1, a positive integer input count,
+a nonnegative integer output count, and a <code>variables</code> list. Every variable requires <code>name</code>, <code>type</code>,
 and <code>default</code>. Names must be unique Python identifiers. Supported types are
 <code>int</code>, <code>float</code>, <code>string</code>, <code>enum</code>, and <code>file</code>. Optional fields are <code>description</code>,
 <code>units</code>, <code>visible</code>, <code>read_only</code>, and <code>in_cache</code>. The default becomes the initial

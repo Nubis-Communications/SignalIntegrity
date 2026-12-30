@@ -160,6 +160,8 @@
     <ul class="current">
     <li class="toctree-l2"><a class="reference internal" href="#sub:Standard-Preferences">Standard Preferences</a>
     </li>
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Waveform-Processing-Iterations">Waveform Processing Iterations</a>
+    </li>
     <li class="toctree-l2"><a class="reference internal" href="#appearance.fontsize">Appearance.FontSize</a>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#appearance.theme">Appearance.Theme</a>
@@ -511,6 +513,27 @@
 <td style="text-align: left;">True</td>
 </tr>
 <tr>
+<td style="text-align: left;">stop processing based on convergence</td>
+<td style="text-align: left;"><a href="29-Preferences.html#sub:Waveform-Processing-Iterations">Calculation.Processing.StopOnConvergence</a></td>
+<td style="text-align: left;">Calculation</td>
+<td style="text-align: left;">Bool</td>
+<td style="text-align: left;">False</td>
+</tr>
+<tr>
+<td style="text-align: left;">maximum processing iterations</td>
+<td style="text-align: left;"><a href="29-Preferences.html#sub:Waveform-Processing-Iterations">Calculation.Processing.MaximumProcessingIterations</a></td>
+<td style="text-align: left;">Calculation</td>
+<td style="text-align: left;">Int</td>
+<td style="text-align: left;">100</td>
+</tr>
+<tr>
+<td style="text-align: left;">processing convergence threshold</td>
+<td style="text-align: left;"><a href="29-Preferences.html#sub:Waveform-Processing-Iterations">Calculation.Processing.ConvergenceThreshold</a></td>
+<td style="text-align: left;">Calculation</td>
+<td style="text-align: left;">Float</td>
+<td style="text-align: left;">0.001</td>
+</tr>
+<tr>
 <td style="text-align: left;">maximum waveform size</td>
 <td style="text-align: left;"><a href="29-Preferences.html#sub:Calculation.MaximumWaveformPoints">Calculation.MaximumWaveformPoints</a></td>
 <td style="text-align: left;">Calculation</td>
@@ -631,6 +654,26 @@
 </tr>
 </tbody>
 </table>
+<h2 id="sub:Waveform-Processing-Iterations">Waveform Processing Iterations<a class="headerlink" href="#sub:Waveform-Processing-Iterations" title="Permanent link">&para;</a></h2>
+<p>These settings apply to iterative
+<a href="35-Waveform-Processors.html#sec:Waveform-Processors">Waveform Processors</a>:</p>
+<ul>
+<li><strong>Stop processing based on convergence</strong> (<code>StopOnConvergence</code>, default
+  <code>False</code>) allows processing to stop once consecutive waveform passes meet the
+  convergence threshold.</li>
+<li><strong>Maximum processing iterations</strong> (<code>MaximumProcessingIterations</code>, default
+  <code>100</code>, minimum <code>2</code> in the dialog) caps convergence-based processing and extra
+  passes required by changed system variables. The latter cap applies even when
+  Stop On Convergence is off.</li>
+<li><strong>Processing convergence threshold</strong> (<code>ConvergenceThreshold</code>, default
+  <code>0.001</code>) is the relative waveform-error threshold used for convergence.</li>
+</ul>
+<p>A processor that updates linked system variables causes equations and transfer
+matrices to be regenerated. A pass that changed the system is not considered
+converged merely because its waveforms look unchanged. If variables are still
+changing at the iteration limit, simulation reports an error instead of returning
+results calculated from obsolete settings. These are iteration limits, not
+training/validation symbol limits inside a script.</p>
 <div id="sub:Appearance.FontSize"></div>
 
 <h2 class="unnumbered" id="appearance.fontsize">Appearance.FontSize<a class="headerlink" href="#appearance.fontsize" title="Permanent link">&para;</a></h2>
@@ -683,6 +726,9 @@
 <li><code>Dark</code> uses a dark color scheme.</li>
 </ul>
 <p>The selected theme is used throughout the application.</p>
+<p>Theme changes apply to current and subsequently opened application dialogs,
+including variables and configuration controls. User-selected background and
+foreground colors can be customized through the Appearance controls.</p>
 <div id="sub:Appearance.DialogStyle"></div>
 
 <h2 class="unnumbered" id="appearance.dialogstyle">Appearance.DialogStyle<a class="headerlink" href="#appearance.dialogstyle" title="Permanent link">&para;</a></h2>
@@ -710,6 +756,11 @@
 <li><code>Themed</code> - use SignalIntegrity's themed dialog appearance.</li>
 </ul>
 <p>The selected color theme also applies to themed dialogs.</p>
+<p>Themed save dialogs include <strong>New Folder</strong>: enter a single folder name to create
+it in the current directory and enter that folder. Canceling leaves the directory
+unchanged; invalid names and filesystem errors are reported.</p>
+<p>The file filter continues to select the requested file extensions on Tk 9.
+Native dialogs retain their operating-system-specific appearance and controls.</p>
 <div id="sub:Appearance.Themes.Light.Palette"></div>
 
 <h2 class="unnumbered" id="appearance.themes.light.palette">Appearance.Themes.Light.Palette<a class="headerlink" href="#appearance.themes.light.palette" title="Permanent link">&para;</a></h2>
@@ -1248,6 +1299,7 @@
 </tbody>
 </table>
 <p>This preference allows <a href="10-Virtual-Probing.html#sec:Virtual-Probing">Virtual Probing</a> and <a href="08-Simulation.html#sec:Simulation">Simulation</a> calculations to complete, even if missing waveforms specified by the special devices <a href="23-Built-in-Devices-Parts.html#device:Waveform">Waveform</a> and <a href="23-Built-in-Devices-Parts.html#device:Eye-Waveform">Eye Waveform</a> are not found on the disk. If this preference is false, missing waveforms specified by these devices cause the calculation to fail.</p>
+<p>When enabled, only the missing waveforms are omitted; later available waveforms and their eyes are still displayed.</p>
 <div id="sub:Calculation.MaximumWaveformPoints"></div>
 
 <h2 class="unnumbered" id="calculation.maximumwaveformpoints">Calculation.MaximumWaveformPoints<a class="headerlink" href="#calculation.maximumwaveformpoints" title="Permanent link">&para;</a></h2>

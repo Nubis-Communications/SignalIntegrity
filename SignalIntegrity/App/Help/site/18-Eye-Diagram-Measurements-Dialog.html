@@ -114,6 +114,8 @@
               <ul class="current">
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">Eye Diagram Measurements Dialog</a>
     <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#sub:Optical-Measurements">Optical</a>
+    </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:Vertical/Horizontal">Vertical/Horizontal</a>
         <ul>
     <li class="toctree-l3"><a class="reference internal" href="#sub:Timing">Timing</a>
@@ -235,7 +237,7 @@
 <p>After eye diagram creation, following the start of <a href="08-Simulation.html#sec:Simulation">Simulation</a>, the <a href="16-Eye-Diagram-Dialog.html#sec:Eye-Diagram-Dialog">Eye Diagram Dialog</a> is opened.</p>
 <p>Eye diagram measurements are available by selecting <a href="16-Eye-Diagram-Dialog.html#Control-Help:Eye-Measurements">Eye Measurements</a> from the <a href="16-Eye-Diagram-Dialog.html#sec:Eye-Diagram-Dialog">Eye Diagram Dialog</a>.</p>
 <p>If <a href="16-Eye-Diagram-Dialog.html#Control-Help:Eye-Measurements">Eye Measurements</a> is not available in the dialog, then either the <a href="22-Eye-Diagram-Properties.html#sub:Measure-Eye-Parameters">Measure Eye Parameters</a> property is set to False, or the measurements could not be made.</p>
-<p>There are two tabs in the Eye Measurements Dialog:</p>
+<p>There are three tabs in the Eye Measurements Dialog:</p>
 <ul>
 <li>
 <p><a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Vertical/Horizontal">Vertical/Horizontal</a> – standard measurements of eye height, eye width, etc.</p>
@@ -243,7 +245,28 @@
 <li>
 <p><a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Error-Rates">Error Rates</a> - measurements of, and the breakdown of bit error rate (BER) calculations.</p>
 </li>
+<li>
+<p><a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Optical-Measurements">Optical</a> -
+  optical power and transmitter measurements, when applicable.</p>
+</li>
 </ul>
+<p>Tabs are disabled when their measurement data are unavailable. In particular,
+the Optical tab requires an optical Waveform Type and successful optical
+measurements; it is not enabled merely because an eye image exists.</p>
+<h2 id="sub:Optical-Measurements">Optical<a class="headerlink" href="#sub:Optical-Measurements" title="Permanent link">&para;</a></h2>
+<p>Choose <strong>Power</strong>, <strong>Fractional Power</strong>, <strong>Current proportional to Power</strong>, or
+<strong>Voltage proportional to Power</strong> in the eye's
+<a href="21-Eye-Diagram-Properties-Dialog.html#sub:Optical-Measurement-Configuration">Waveform Type</a>
+control and enable <strong>Measure Eye Parameters</strong>. Optical results are calculated
+on the initial run as well as cached and uncached reruns.</p>
+<p>The table reports high and low power levels, average power, optical modulation
+amplitude (OMA), and extinction ratio. Power waveforms use watts and dBm;
+fractional power uses ratios and dB; proportional current or voltage uses its
+corresponding linear unit.</p>
+<p>When transmitter input power is supplied, input power, insertion loss, loss
+relative to average output power, and transmission penalty are also reported.
+Q/BER rows are shown when the required error-rate results are available.
+Average power uses the original waveform, not the histogram's mean eye levels.</p>
 <h2 id="sub:Vertical/Horizontal">Vertical/Horizontal<a class="headerlink" href="#sub:Vertical/Horizontal" title="Permanent link">&para;</a></h2>
 <div class="center">
 
@@ -253,7 +276,10 @@
 
 <p>The vertical/horizontal measurements are, as the name implies, various vertical and horizontal measurements that are made on the eye.</p>
 <p>The very first thing to note is the BER that the measurements are taken at. This is shown on top of the dialog and is the value configured in <a href="22-Eye-Diagram-Properties.html#sub:BER-Exponent-for-Measure">BER Exponent for Measure</a> in the <a href="21-Eye-Diagram-Properties-Dialog.html#sec:Eye-Diagram-Properties-Dialog">Eye Diagram Properties Dialog</a>. (see <a href="21-Eye-Diagram-Properties-Dialog.html#pc:Eye-Measurement-Properties">Eye Measurement Properties</a>). This value is the probability contour used to denote the perimeter of the eye.</p>
-<p>The first section of the measurements regards the eye itself, with measurements in each column representing the eye number (from 0 to <span class="arithmatex">\(2^{BitsPerSymbol}-1\)</span>), where eye zero is on the bottom. The measurements are broken into two sections:</p>
+<p>The first section contains one column per eye opening, numbered from 0 to
+<span class="arithmatex">\(Levels-2\)</span>, where eye zero is on the bottom. With
+<a href="22-Eye-Diagram-Properties.html#sub:Number-of-Levels">Number of Levels</a> set to 4,
+there are three eye openings. The measurements are broken into two sections:</p>
 <ol>
 <li>
 <p><a href="18-Eye-Diagram-Measurements-Dialog.html#sub:Timing">Timing</a> – Horizontal (time) measurements of the eye.</p>
@@ -322,7 +348,8 @@
 </ul>
 <p><strong>(Vertical) Extents</strong></p>
 <p>The vertical extents are measurements made not directly from the eye itself, but from the vertical levels that surround the eye. These levels are the intended voltages representing each bit. The measurements are made vertically between probabilities based on the <a href="22-Eye-Diagram-Properties.html#sub:BER-Exponent-for-Measure">BER Exponent for Measure</a>. See <a href="21-Eye-Diagram-Properties-Dialog.html#pc:Eye-Measurement-Properties">Eye Measurement Properties</a>.</p>
-<p>There are <span class="arithmatex">\(2^{BitsPerSymbol}\)</span> vertical extents. The lowest extent is extent zero.</p>
+<p>There are <span class="arithmatex">\(Levels\)</span> vertical extents, one for each symbol level. The lowest
+extent is extent zero.</p>
 <p>For each extent, the following measurements are made:</p>
 <ul>
 <li>
@@ -387,13 +414,18 @@
 <p>Note that even if the actual symbol probabilities are all equal, small errors in the extrapolation of histograms can lead to small errors in the measured symbol densities. If the user knows that the symbol density is uniform, then the Nominal Error Rate can be used, otherwise, the Measured Error Rate is what was actually measured. In practice, they ought not to differ by a lot.</p>
 <h3 id="pc:Interpretation">Interpretation<a class="headerlink" href="#pc:Interpretation" title="Permanent link">&para;</a></h3>
 <p>The interpretation table has the symbol transmitted along each row and the probability of the symbol interpretation along each column. If PAM-4 and above are employed, then Gray coding information is also provided (with the normal bit identification as 00, 01, 10, 11 first, with the Gray code as 00, 01, 11, 10, second).</p>
-<p>If the user is unfamiliar with Gray coding, it is a method of encoding the bits employed so that on each side of a symbol, there is only a single bit transition. Gray coding is always employed for PAM-4 and above and tends to make the BER identical the SER divided by the <a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a>. This is because symbol errors are usually such that a symbol is accidentally interpreted as an adjacent Gray coded symbol, thus causing a single bit error.</p>
+<p>Gray coding assigns adjacent symbol levels codes that differ by a single bit.
+For power-of-two PAM levels, adjacent-symbol errors therefore tend to give
+<span class="arithmatex">\(BER = SER / \log_2(Levels)\)</span>. The dialog reports both normal binary and
+Gray-coded error rates.</p>
 <p>The probabilities for interpretation is derived from the vertical bathtub curve (see <a href="19-Bathtub-Curves-Dialog.html#sec:Bathtub-Curves-Dialog">Bathtub Curves Dialog</a>).</p>
 <h3 id="pc:Nominal-Error-Rates">Nominal Error Rates<a class="headerlink" href="#pc:Nominal-Error-Rates" title="Permanent link">&para;</a></h3>
 <p>The nominal error rate table shows each transmitted symbol in each row (along with its Gray coded symbol), and in each column provides:</p>
 <ul>
 <li>
-<p>Probability – the probability that a given symbol is transmitted. Nominally, this is the reciprocal of the <a href="22-Eye-Diagram-Properties.html#sub:Eye-Diagram-Bits-per-Symbol">Bits per Symbol</a>.</p>
+<p>Probability - the probability that a given symbol is transmitted. Nominally,
+  this is <code>1 / Levels</code>, the reciprocal of
+  <a href="22-Eye-Diagram-Properties.html#sub:Number-of-Levels">Number of Levels</a>.</p>
 </li>
 <li>
 <p>SER – the symbol error rate. Based on the <a href="18-Eye-Diagram-Measurements-Dialog.html#pc:Interpretation">Interpretation</a>, this is the probability that, if the symbol is transmitted, it is transmitted in error.</p>

@@ -139,6 +139,10 @@
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">Netlist</a>
     <ul class="current">
     <li class="toctree-l2"><a class="reference internal" href="#sub:device">device</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#sub:Standard-Defined-Equalizers">Standard Defined Equalizers</a>
+    </li>
+        </ul>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#sub:connect">connect</a>
     </li>
@@ -269,6 +273,29 @@
 <p>Following this is often optional keyword pairs specifying the arguments for the device.</p>
 <p>Sometimes the first argument is specified without a keyword (the keyword is implied). Usually this is for devices with only one argument, like a <a href="23-Built-in-Devices-Parts.html#device:Resistor">Resistor</a> whose only argument is the resistance.</p>
 <p>If a device line of a netlist is specified incorrectly, you will get one of the <a href="27-Errors-and-Exceptions.html#sec:Errors-and-Exceptions">Errors and Exceptions</a> or the type: <a href="27-Errors-and-Exceptions.html#sub:DeviceParser">DeviceParser</a>.</p>
+<h3 id="sub:Standard-Defined-Equalizers">Standard Defined Equalizers<a class="headerlink" href="#sub:Standard-Defined-Equalizers" title="Permanent link">&para;</a></h3>
+<p>The two-port <a href="23-Built-in-Devices-Parts.html#device:CTLE-Standard">CTLE (Standard)</a>
+and <a href="23-Built-in-Devices-Parts.html#device:FFE-Standard">FFE (Standard)</a> use the
+device keywords <code>ctle_std</code> and <code>ffe_std</code>. Both require a baud rate specified
+with <code>br</code>; other arguments have defaults.</p>
+<pre><code class="language-text">device C1 2 ctle_std br 56e9
+device F1 2 ffe_std br 56e9
+</code></pre>
+<p>For <code>ctle_std</code>, optional arguments are <code>gdc</code> (default -2 dB), <code>gdc2</code>
+(default 0 dB), <code>fz_divisor</code> (default 2.5), <code>flf_divisor</code> (default 80),
+<code>fp1_divisor</code> (default 2.5), and <code>fp2_divisor</code> (default 1). Each frequency is
+the baud rate divided by its divisor. For example:</p>
+<pre><code class="language-text">device C2 2 ctle_std br 56e9 gdc -6 gdc2 -1 fp2_divisor 1.5
+</code></pre>
+<p>For <code>ffe_std</code>, the optional tap list follows the device keyword without a
+<code>taps</code> keyword. Omitting it uses <code>[1.0]</code>. Optional keyword arguments are
+<code>pre</code> (default 0) and <code>taps_per_ui</code> (default 1):</p>
+<pre><code class="language-text">device F2 2 ffe_std [-0.1,1.3,-0.2] br 56e9 pre 1 taps_per_ui 2
+</code></pre>
+<p>The tap delay is <code>1 / (br * taps_per_ui)</code>. Baud rates and CTLE divisors must
+be positive and finite; taps per UI must be a positive integer.
+The original <code>ctle</code> and <code>ffe</code> device keywords remain supported and retain
+their explicit frequency and tap-delay arguments.</p>
 <h2 id="sub:connect">connect<a class="headerlink" href="#sub:connect" title="Permanent link">&para;</a></h2>
 <p>A netlist line beginning with the keyword <em>connect</em> specifies one or more device pin connections.</p>
 <p>The syntax is the keyword <em>device</em> followed pairs of reference designators and pin numbers.</p>

@@ -304,7 +304,11 @@
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#device:CTLE">Continuous Time Linear Equalizer</a>
     </li>
+    <li class="toctree-l2"><a class="reference internal" href="#device:CTLE-Standard">CTLE (Standard)</a>
+    </li>
     <li class="toctree-l2"><a class="reference internal" href="#device:FFE">Feed-Forward Linear Equalizer</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#device:FFE-Standard">FFE (Standard)</a>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#device:ButterworthLp">Butterworth Low-Pass Filter</a>
     </li>
@@ -325,6 +329,8 @@
     <li class="toctree-l3"><a class="reference internal" href="#white-noise">White Noise</a>
         <ul>
     <li class="toctree-l4"><a class="reference internal" href="#enob">ENOB</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#sub:COM-TX-Noise">COM TX</a>
     </li>
     <li class="toctree-l4"><a class="reference internal" href="#johnson">Johnson</a>
     </li>
@@ -698,7 +704,13 @@
 <p><a href="23-Built-in-Devices-Parts.html#device:CTLE">Continuous Time Linear Equalizer</a></p>
 </li>
 <li>
+<p><a href="23-Built-in-Devices-Parts.html#device:CTLE-Standard">CTLE (Standard)</a></p>
+</li>
+<li>
 <p><a href="23-Built-in-Devices-Parts.html#device:FFE">Feed-Forward Linear Equalizer</a></p>
+</li>
+<li>
+<p><a href="23-Built-in-Devices-Parts.html#device:FFE-Standard">FFE (Standard)</a></p>
 </li>
 </ul>
 <p>Filters</p>
@@ -6070,6 +6082,8 @@ variables, and import workflow, see
 <h2 id="device:Device-Under-Test">Network Analyzer Device-Under-Test<a class="headerlink" href="#device:Device-Under-Test" title="Permanent link">&para;</a></h2>
 <p>This is an undocumented feature.</p>
 <h2 id="device:CTLE">Continuous Time Linear Equalizer<a class="headerlink" href="#device:CTLE" title="Permanent link">&para;</a></h2>
+<p>For an equalizer whose frequencies automatically follow the baud rate, use
+<a href="23-Built-in-Devices-Parts.html#device:CTLE-Standard">CTLE (Standard)</a>.</p>
 <p><img src="media/CTLE.png" alt="CTLE" width="134" height="239" /></p>
 <table>
 <thead>
@@ -6155,7 +6169,119 @@ variables, and import workflow, see
 <div class="arithmatex">\[fp1=fbaud/2.5\mbox{,}\]</div>
 <div class="arithmatex">\[fp2=fbaud\mbox{.}\]</div>
 <p>The equalizer element is constructed like an active device which has infinite input impedance at port 1, zero output impedance at port 2, The transfer characteristics from port 1 to 2 as <span class="arithmatex">\(H(f)\)</span> as described, and perfect reverse isolation.</p>
+<h2 id="device:CTLE-Standard">CTLE (Standard)<a class="headerlink" href="#device:CTLE-Standard" title="Permanent link">&para;</a></h2>
+<p><strong>CTLE (Standard)</strong> appears immediately below <strong>CTLE</strong> in the Equalizers part
+picker, with the description <strong>Standard Defined CTLE</strong>. It uses the same part
+picture and two-port transfer behavior as the
+<a href="23-Built-in-Devices-Parts.html#device:CTLE">Continuous Time Linear Equalizer</a>.
+Normally only the baud rate needs to be changed.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Property Name</th>
+<th style="text-align: left;">Type</th>
+<th style="text-align: left;">Keyword</th>
+<th style="text-align: left;">Units</th>
+<th style="text-align: left;">(Default) Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">category</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Equalizers</td>
+</tr>
+<tr>
+<td style="text-align: left;">default reference</td>
+<td style="text-align: left;">string</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">F?</td>
+</tr>
+<tr>
+<td style="text-align: left;">reference</td>
+<td style="text-align: left;">string</td>
+<td style="text-align: left;">ref</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">F1</td>
+</tr>
+<tr>
+<td style="text-align: left;">baud rate</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">br</td>
+<td style="text-align: left;">Baud</td>
+<td style="text-align: left;">1 GBaud</td>
+</tr>
+<tr>
+<td style="text-align: left;">DC Gain 1</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">gdc</td>
+<td style="text-align: left;">dB</td>
+<td style="text-align: left;">-2 dB</td>
+</tr>
+<tr>
+<td style="text-align: left;">DC Gain 2</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">gdc2</td>
+<td style="text-align: left;">dB</td>
+<td style="text-align: left;">0 dB</td>
+</tr>
+<tr>
+<td style="text-align: left;">baud rate / Scaled Zero Frequency</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">fz_divisor</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">2.5</td>
+</tr>
+<tr>
+<td style="text-align: left;">baud rate / LF pole/Scaled Zero Frequency</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">flf_divisor</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">80</td>
+</tr>
+<tr>
+<td style="text-align: left;">baud rate / Pole Frequency 1</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">fp1_divisor</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">2.5</td>
+</tr>
+<tr>
+<td style="text-align: left;">baud rate / Pole Frequency 2</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">fp2_divisor</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">1</td>
+</tr>
+</tbody>
+</table>
+<p>The CTLE transfer equation is unchanged. Its frequencies are calculated from the
+baud rate and the dimensionless divisors:</p>
+<div class="arithmatex">\[fz=\frac{br}{fz\_divisor},\qquad flf=\frac{br}{flf\_divisor},\qquad fp1=\frac{br}{fp1\_divisor},\qquad fp2=\frac{br}{fp2\_divisor}.\]</div>
+<p>For example, at 56 GBaud the defaults give <code>fz</code> and <code>fp1</code> of 22.4 GHz, <code>flf</code>
+of 700 MHz, and <code>fp2</code> of 56 GHz. The baud rate and every divisor must be positive
+and finite. The divisor properties are editable in the part properties dialog,
+but are not displayed on the schematic by default.</p>
+<p>The netlist keyword is <code>ctle_std</code>; see
+<a href="24-Netlist.html#sub:Standard-Defined-Equalizers">Standard Defined Equalizers</a> for
+examples. In Python, <code>si.sp.dev.CTLE_standard</code> derives from <code>si.sp.dev.CTLE</code>:</p>
+<pre><code class="language-python">ctle = si.sp.dev.CTLE_standard(f, 56e9)
+ctle = si.sp.dev.CTLE_standard(f, 56e9, gDC=-6., gDC2=-1., fp2_divisor=1.5)
+</code></pre>
+<p>Here <code>si</code> is <code>SignalIntegrity.Lib</code> and <code>f</code> is the frequency list. The remaining
+divisor defaults are the same as in the property table; <code>Z0</code> defaults to 50 ohms.
+The original CTLE remains supported in existing schematics and netlists.</p>
 <h2 id="device:FFE">Feed-Forward Linear Equalizer<a class="headerlink" href="#device:FFE" title="Permanent link">&para;</a></h2>
+<p>For an equalizer whose tap spacing automatically follows the baud rate, use
+<a href="23-Built-in-Devices-Parts.html#device:FFE-Standard">FFE (Standard)</a>.</p>
+<p>CTLE gains and FFE tap lists can be bound to system variables updated by a
+<a href="35-Waveform-Processors.html#sub:Scripted-Equalizer-Training">scripted equalizer trainer</a>.
+The separate trainer can choose noise-aware gain candidates and persist learned
+settings for fixed replay. The DFE used in that workflow is a scripted waveform
+processor, not an additional built-in CTLE/FFE part.</p>
 <p><img src="media/FFE.png" alt="FFE" width="126" height="171" /></p>
 <table>
 <thead>
@@ -6217,6 +6343,96 @@ variables, and import workflow, see
 <p>The equalizer element is constructed like an active device which has infinite input impedance at port 1, zero output impedance at port 2, The transfer characteristics from port 1 to 2 as <span class="arithmatex">\(H(f)\)</span> as described, and perfect reverse isolation.</p>
 <p>Generally, in order to have unity gain at DC, the list of taps is constructed such that their sum equals unity.</p>
 <p>Usually the tap delay is the reciprocal of the baud rate for which the equalizer is used. When constructed in this manner, it response will peak at half the baud rate, and will repeatedly peak 1.5, 2.5, 3.5, etc. times half the baud rate.</p>
+<h2 id="device:FFE-Standard">FFE (Standard)<a class="headerlink" href="#device:FFE-Standard" title="Permanent link">&para;</a></h2>
+<p><strong>FFE (Standard)</strong> appears immediately below <strong>FFE</strong> in the Equalizers part
+picker, with the description <strong>Standard Defined FFE</strong>. It uses the same part
+picture and two-port transfer behavior as the
+<a href="23-Built-in-Devices-Parts.html#device:FFE">Feed-Forward Linear Equalizer</a>.
+Normally only the baud rate needs to be changed; tap values and precursor
+placement are specified as for the original FFE.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Property Name</th>
+<th style="text-align: left;">Type</th>
+<th style="text-align: left;">Keyword</th>
+<th style="text-align: left;">Units</th>
+<th style="text-align: left;">(Default) Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">category</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Equalizers</td>
+</tr>
+<tr>
+<td style="text-align: left;">default reference</td>
+<td style="text-align: left;">string</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">F?</td>
+</tr>
+<tr>
+<td style="text-align: left;">reference</td>
+<td style="text-align: left;">string</td>
+<td style="text-align: left;">ref</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">F1</td>
+</tr>
+<tr>
+<td style="text-align: left;">baud rate</td>
+<td style="text-align: left;">float</td>
+<td style="text-align: left;">br</td>
+<td style="text-align: left;">Baud</td>
+<td style="text-align: left;">1 GBaud</td>
+</tr>
+<tr>
+<td style="text-align: left;">taps per unit interval</td>
+<td style="text-align: left;">int</td>
+<td style="text-align: left;">taps_per_ui</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">1</td>
+</tr>
+<tr>
+<td style="text-align: left;">number of precursor taps</td>
+<td style="text-align: left;">int</td>
+<td style="text-align: left;">pre</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">tap values</td>
+<td style="text-align: left;">list of float</td>
+<td style="text-align: left;">taps</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">[1.0]</td>
+</tr>
+</tbody>
+</table>
+<p>The FFE transfer equation is unchanged, with tap delay calculated as:</p>
+<div class="arithmatex">\[td=\frac{1}{br\cdot taps\_per\_ui}.\]</div>
+<p>The baud rate must be positive and finite, and taps per UI must be a positive
+integer. One tap per UI gives a tap delay of one unit interval; two taps per UI
+give half a unit interval. At 56 GBaud these delays are approximately 17.857 ps
+and 8.929 ps, respectively. Taps per UI and the precursor count are editable in
+the part properties dialog, but are not displayed on the schematic by default.
+The default single unity tap passes the signal unchanged.</p>
+<p>The netlist keyword is <code>ffe_std</code>; see
+<a href="24-Netlist.html#sub:Standard-Defined-Equalizers">Standard Defined Equalizers</a> for
+examples. In Python, <code>si.sp.dev.FFE_standard</code> derives from <code>si.sp.dev.FFE</code>:</p>
+<pre><code class="language-python">ffe = si.sp.dev.FFE_standard(f, 56e9)
+ffe = si.sp.dev.FFE_standard(
+    f, 56e9, taps=[-0.1, 1.3, -0.2], numPreCursorTaps=1, tapsPerUI=2)
+</code></pre>
+<p>Here <code>si</code> is <code>SignalIntegrity.Lib</code> and <code>f</code> is the frequency list. The defaults
+are a single unity tap, no precursor taps, one tap per UI, and <code>Z0=50.</code>.
+The original FFE remains supported in existing schematics and netlists.</p>
+<p>The original CTLE and FFE picker entries can be hidden by setting
+<code>ShowLegacyEqualizersInPicker=False</code> in <code>SignalIntegrity/App/Device.py</code>.
+This affects only the picker, not support for existing schematics or netlists.</p>
 <h2 id="device:ButterworthLp">Butterworth Low-Pass Filter<a class="headerlink" href="#device:ButterworthLp" title="Permanent link">&para;</a></h2>
 <p><img src="media/LPF.png" alt="LPF" width="126" height="149" /></p>
 <table>
@@ -6692,6 +6908,10 @@ variables, and import workflow, see
 
 <p>In these equivalent circuits, ports 1 and 2 are the + and − conductors on one side of the element and ports 3 and 4 are the + and − conductors on the other, and vn is the noise voltage of the source. The differential element places vn/2 in series with each conductor, with opposite polarities, so that the differential voltage is increased by vn; the common-mode element places vn in series with both conductors, so that the common-mode voltage is increased by vn.</p>
 <p>Its noise is configured through the <a href="15-Main-Schematic-Dialog.html#Control-Help:Edit-Properties">Edit Properties</a> command, which opens the statistical noise properties dialog with the following fields:</p>
+<p>Use the checkboxes beside configuration properties to display selected settings on
+the schematic and click their labels to edit literals or system-variable links.
+See <a href="31-Statistical-Noise-Dialog.html#source-configuration-fields-on-the-schematic">source configuration fields on the schematic</a>
+for binding, validation, and spectral-density file browsing.</p>
 <ul>
 <li>
 <p><strong>Enable Noise</strong> - enables noise generation for this device. When disabled, the source contributes no noise.</p>
@@ -6699,9 +6919,14 @@ variables, and import workflow, see
 <li>
 <p><strong>Noise Type</strong> - one of <code>WhiteNoise</code>, <code>SpectralDensityFile</code> (read the spectral density from a file), <code>WaveformFile</code> (derive the spectral density from a waveform file), or <code>Crosstalk</code> (use another output probe's waveform as the noise source).</p>
 </li>
-<li>
-<p><strong>Lanes</strong> - the number of identical, uncorrelated lanes of noise represented by this source; the spectral density is scaled by <span class="arithmatex">\(\sqrt{\mathrm{Lanes}}\)</span>.</p>
-</li>
+</ul>
+<p>For <code>SpectralDensityFile</code>, use the configuration's Browse button to choose a
+<code>.txt</code>, <code>.csv</code>, or <code>.json</code> file. See
+<a href="31-Statistical-Noise-Dialog.html#sub:Noise-Spectral-Density-Files">spectral-density file formats</a>
+for units and JSON layouts. A trace saved using <strong>Save Noise Spectral Densities</strong>
+can be reused as an input file.</p>
+<ul>
+<li><strong>Lanes</strong> - the number of identical, uncorrelated lanes of noise represented by this source; the spectral density is scaled by <span class="arithmatex">\(\sqrt{\mathrm{Lanes}}\)</span>.</li>
 </ul>
 <h3 id="white-noise">White Noise<a class="headerlink" href="#white-noise" title="Permanent link">&para;</a></h3>
 <p>For the <code>WhiteNoise</code> type, the level can be specified in any one of several equivalent ways using the <strong>White Noise Type</strong> selection; changing one representation updates the others (using the <strong>Noise Bandwidth</strong> where a total-power figure is involved):</p>
@@ -6735,7 +6960,7 @@ variables, and import workflow, see
 </tr>
 <tr>
 <td style="text-align: left;">COM TX</td>
-<td style="text-align: left;">derived from a COM transmitter cursor height, SNR, and 20-80 risetime (Gaussian spectral shaping)</td>
+<td style="text-align: left;"><a href="23-Built-in-Devices-Parts.html#sub:COM-TX-Noise">transmitter noise</a> derived from cursor height and SNR, with optional Gaussian spectral shaping</td>
 </tr>
 <tr>
 <td style="text-align: left;">Johnson</td>
@@ -6748,6 +6973,58 @@ variables, and import workflow, see
 <p>The <strong>ENOB</strong> (effective number of bits) representation derives the total rms noise from a peak-to-peak voltage <span class="arithmatex">\(V_{pp}\)</span> and an effective number of bits <span class="arithmatex">\(N\)</span> assuming an ideal quantizer:</p>
 <div class="arithmatex">\[V_{rms} = \frac{V_{pp}}{2^{N}\sqrt{12}}\mbox{,}\]</div>
 <p>which is then converted to an amplitude spectral density <span class="arithmatex">\(\rho = V_{rms}/\sqrt{\mathrm{BW}}\)</span>.</p>
+<h4 id="sub:COM-TX-Noise">COM TX<a class="headerlink" href="#sub:COM-TX-Noise" title="Permanent link">&para;</a></h4>
+<p>To model transmitter noise, select <strong>WhiteNoise</strong> as the <strong>Noise Type</strong> and
+<strong>COM TX</strong> as the <strong>White Noise Type</strong> of a voltage statistical noise source.
+Enter the following per-lane parameters:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Field</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Vpp</td>
+<td style="text-align: left;">Transmitter peak-to-peak voltage, in volts.</td>
+</tr>
+<tr>
+<td style="text-align: left;">h0</td>
+<td style="text-align: left;">Transmitter FFE main-cursor tap height.</td>
+</tr>
+<tr>
+<td style="text-align: left;">SNR</td>
+<td style="text-align: left;">Transmitter signal-to-noise ratio, in dB.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Risetime (20-80)</td>
+<td style="text-align: left;">Transmitter 20-80% rise time, in seconds; zero disables spectral shaping.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Noise Bandwidth</td>
+<td style="text-align: left;">Positive noise bandwidth, in Hz, used to set the density and limit its frequency range.</td>
+</tr>
+</tbody>
+</table>
+<p>The unshaped per-lane rms noise and amplitude spectral density are</p>
+<div class="arithmatex">\[V_{n,\mathrm{rms}}=\frac{h_0 V_{pp}}{2}\,10^{-\mathrm{SNR}/20},
+\qquad \rho_0=\frac{V_{n,\mathrm{rms}}}{\sqrt{\mathrm{BW}}}
+\quad [\mathrm{V}/\sqrt{\mathrm{Hz}}].\]</div>
+<p>For a nonzero 20-80% rise time <span class="arithmatex">\(t_r\)</span>, the source applies a Gaussian
+frequency response to this amplitude density:</p>
+<div class="arithmatex">\[\rho(f)=\rho_0\exp\left[-2\left(\frac{\pi f t_r}{1.683244}\right)^2\right].\]</div>
+<p>The density is zero at DC and above the noise bandwidth. A zero rise time
+leaves it flat over the remaining band. The rms value above sets the
+<strong>unshaped</strong> density; with nonzero rise time, the integrated source noise is
+lower because of the Gaussian roll-off. The simulation frequency range and
+downstream circuit also affect the noise reported at an output probe.</p>
+<p>For example, with <span class="arithmatex">\(V_{pp}=1.2\)</span> V, <span class="arithmatex">\(h_0=0.85\)</span>, SNR = 33 dB, and
+<span class="arithmatex">\(\mathrm{BW}=40\)</span> GHz, the unshaped noise is approximately 11.42 mVrms and
+<span class="arithmatex">\(\rho_0=57.09\)</span> nV/<span class="arithmatex">\(\sqrt{\mathrm{Hz}}\)</span> per lane.
+The <strong>Lanes</strong> setting combines identical uncorrelated lanes as described above.
+The source does not configure the transmitter FFE or track its settings
+automatically; enter the relevant values or bind the fields to system variables.</p>
 <h4 id="johnson">Johnson<a class="headerlink" href="#johnson" title="Permanent link">&para;</a></h4>
 <p>The <strong>Johnson</strong> (thermal) representation derives the amplitude spectral density from an absolute temperature <span class="arithmatex">\(T\)</span> and a resistance <span class="arithmatex">\(R\)</span>:</p>
 <div class="arithmatex">\[\rho = \sqrt{4\,k_B\,T\,R} \quad \left[\mathrm{V}/\sqrt{\mathrm{Hz}}\right]\mbox{,}\]</div>
