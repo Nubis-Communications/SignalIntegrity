@@ -24,7 +24,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -353,7 +353,7 @@ $(function() {
 <div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>            vertScale=descData[<span class="stringliteral">&#39;VERTICAL_GAIN&#39;</span>][0]</div>
 <div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span>            vertOffset=-descData[<span class="stringliteral">&#39;VERTICAL_OFFSET&#39;</span>][0]</div>
 <div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span>            horizontalOffset=descData[<span class="stringliteral">&#39;HORIZ_OFFSET&#39;</span>][0]</div>
-<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span>            sampleRate=1./descData[<span class="stringliteral">&#39;HORIZ_INTERVAL&#39;</span>][0]</div>
+<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span>            sampleRate=1./float(descData[<span class="stringliteral">&#39;HORIZ_INTERVAL&#39;</span>][0])</div>
 <div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span>            Exp=10**round(math.log10(sampleRate),6)</div>
 <div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span>            sampleRate=sampleRate/Exp</div>
 <div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span>            sampleRate=round(sampleRate,6)</div>

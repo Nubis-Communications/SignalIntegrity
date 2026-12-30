@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -96,7 +96,7 @@ $(function() {
 <div class="dynheader">
 Collaboration diagram for RegressionContext:</div>
 <div class="dyncontent">
-<div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionContext__coll__graph.svg" width="186" height="315"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
+<div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionContext__coll__graph.svg" width="186" height="336"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
 </div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
@@ -106,6 +106,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a28cb08a7a6c2a201c7e8fe614f9477e2" id="r_a28cb08a7a6c2a201c7e8fe614f9477e2"><td class="memItemLeft" align="right" valign="top"><a id="a28cb08a7a6c2a201c7e8fe614f9477e2" name="a28cb08a7a6c2a201c7e8fe614f9477e2"></a>
 &#160;</td><td class="memItemRight" valign="bottom"><b>Stop</b> (cls)</td></tr>
 <tr class="memdesc:a28cb08a7a6c2a201c7e8fe614f9477e2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Stops the run and clears all shared state. <br /></td></tr>
+<tr class="memitem:a67867f0adf2dc82997bda64e024097c6" id="r_a67867f0adf2dc82997bda64e024097c6"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a67867f0adf2dc82997bda64e024097c6">ProjectPath</a> (cls, filename)</td></tr>
+<tr class="memdesc:a67867f0adf2dc82997bda64e024097c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the project path relative to the archive root.  <br /></td></tr>
 <tr class="memitem:a8b26c8f94520b6eecc9d4086884fa7b2" id="r_a8b26c8f94520b6eecc9d4086884fa7b2"><td class="memItemLeft" align="right" valign="top"><a id="a8b26c8f94520b6eecc9d4086884fa7b2" name="a8b26c8f94520b6eecc9d4086884fa7b2"></a>
 &#160;</td><td class="memItemRight" valign="bottom"><b>CallSiteKey</b> (cls, filename, args=None)</td></tr>
 <tr class="memdesc:a8b26c8f94520b6eecc9d4086884fa7b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the stable key for one sub-project invocation. <br /></td></tr>
@@ -139,6 +141,32 @@ Public Member Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00072">72</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a67867f0adf2dc82997bda64e024097c6" name="a67867f0adf2dc82997bda64e024097c6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67867f0adf2dc82997bda64e024097c6">&#9670;&#160;</a></span>ProjectPath()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">ProjectPath </td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>cls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>filename</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Returns the project path relative to the archive root. </p>
+<p>A project outside the archive root (or, on Windows, on a different drive) uses its absolute path without the drive instead, keeping mirrored files under the root. </p>
+
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00113">113</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+
+</div>
+</div>
 <a id="a37492a9625cdafbde6d64207fa6899e5" name="a37492a9625cdafbde6d64207fa6899e5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a37492a9625cdafbde6d64207fa6899e5">&#9670;&#160;</a></span>RecordEyeDiagram()</h2>
 
@@ -176,7 +204,7 @@ Public Member Functions</h2></td></tr>
 <p>Writes one eye diagram bitmap when a run is active. </p>
 <dl class="section remark"><dt>Remarks</dt><dd>The bitmap is archived for reference but never compared, since eye rendering is not reproducible across environments; generating it exercises the eye/BER computation path so a failure there fails the run. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00246">246</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00264">264</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -212,7 +240,7 @@ Public Member Functions</h2></td></tr>
 <p>Writes a project's serializable dictionary when a run is active. </p>
 <dl class="section remark"><dt>Remarks</dt><dd>For applications whose project is not the <a class="el" href="namespaceSignalIntegrity.xhtml" title="Signal Integrity Tools.">SignalIntegrity</a> schematic (e.g. NubisSystemSim); RecordProjectArtifacts covers the schematic case. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00231">231</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00249">249</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -253,12 +281,15 @@ Public Member Functions</h2></td></tr>
 <p>Returns the mirrored regression path for the active call site. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
+    <tr><td class="paramname">filename</td><td>string project or artifact source path. </td></tr>
+    <tr><td class="paramname">artifact</td><td>string artifact type key. </td></tr>
+    <tr><td class="paramname">extension</td><td>string (optional) extension used for s-parameter artifacts. </td></tr>
     <tr><td class="paramname">label</td><td>object (optional) distinguishes multiple results of one artifact (e.g. a waveform or noise name) within the same call site. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00135">135</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00153">153</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>

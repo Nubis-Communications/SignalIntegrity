@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -118,7 +118,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>device class factory that produces devices </p>
 
-<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00054">54</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00057">57</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="abdd362d5f799ad16b5d6700efe590290" name="abdd362d5f799ad16b5d6700efe590290"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abdd362d5f799ad16b5d6700efe590290">&#9670;&#160;</a></span>__init__()</h2>
@@ -256,7 +256,11 @@ Public Attributes</h2></td></tr>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyCenter">ctle  </td><td class="markdownTableBodyCenter">2  </td><td class="markdownTableBodyCenter">False  </td><td class="markdownTableBodyCenter">gdc=None gdc2=None fz=None flf=None fp1=None fp2=None  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyLeft">sp.dev.CTLE(f,gdc,gdc2,fz,flf,fp1,fp2,50.)  </td></tr>
 <tr class="markdownTableRowEven">
+<td class="markdownTableBodyCenter">ctle_std  </td><td class="markdownTableBodyCenter">2  </td><td class="markdownTableBodyCenter">False  </td><td class="markdownTableBodyCenter">br=None gdc=-2 gdc2=0 fz_divisor=2.5 flf_divisor=80 fp1_divisor=2.5 fp2_divisor=1  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyLeft">sp.dev.CTLE_standard(f,br,gdc,gdc2,fz_divisor,flf_divisor,fp1_divisor,fp2_divisor,50.)  </td></tr>
+<tr class="markdownTableRowOdd">
 <td class="markdownTableBodyCenter">ffe  </td><td class="markdownTableBodyCenter">2  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyCenter">taps='[1.0]' td=None pre=0  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyLeft">sp.dev.FFE(f,td,taps,pre,50.)  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyCenter">ffe_std  </td><td class="markdownTableBodyCenter">2  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyCenter">taps='[1.0]' br=None pre=0 taps_per_ui=1  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyLeft">sp.dev.FFE_standard(f,br,taps,pre,taps_per_ui,50.)  </td></tr>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyCenter">laplace  </td><td class="markdownTableBodyCenter">2  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyCenter">eq  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyLeft">sp.dev.Laplace(f,eq)  </td></tr>
 <tr class="markdownTableRowEven">
@@ -296,7 +300,7 @@ frequency dependent devices usually come from 'sp.dev' meaning SParameters.Devic
 <dd>
 Usually when an argument is defaulted to None, the device production will fail if the argument is not supplied - meaning the default value cannot be used. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00126">126</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00131">131</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
 
 </div>
 </div>
@@ -362,7 +366,7 @@ Usually when an argument is defaulted to None, the device production will fail i
 </dl>
 <p>The callback function is used to pass down into s-parameter files that are actually <a class="el" href="namespaceSignalIntegrity.xhtml" title="Signal Integrity Tools.">SignalIntegrity</a> projects so that progress can be tracked and the UI thread can be kept updated. The callback function should have a signature like Callback(self,number,name=None), where the number is the progress in percent and the name is the name of the file being processed. </p>
 
-<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00324">324</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00337">337</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
 
 </div>
 </div>
@@ -382,7 +386,7 @@ Usually when an argument is defaulted to None, the device production will fail i
 <p>boolean whether dev is frequency dependent. </p>
 <p>pragma: include </p>
 
-<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00448">448</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00462">462</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
 
 </div>
 </div>

@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -218,7 +218,7 @@ Static Protected Member Functions</h2></td></tr>
 <div class="textblock"><p>Writes or checks the regression artifacts of one calculation. </p>
 <dl class="section remark"><dt>Remarks</dt><dd>In write mode a missing reference is created. In check mode a missing reference is a failure, because a regression archive that was generated incompletely must not quietly pass. The 'relearn' behaviour of the unittest helpers - write the reference when it is absent, even while checking - is kept as a separate flag so those helpers keep behaving as they always have. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00284">284</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00302">302</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a3ca57608f42de08a0f0f34f3bb19dfc6" name="a3ca57608f42de08a0f0f34f3bb19dfc6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3ca57608f42de08a0f0f34f3bb19dfc6">&#9670;&#160;</a></span>__init__()</h2>
@@ -292,11 +292,16 @@ Static Protected Member Functions</h2></td></tr>
     <tr><td class="paramname">artifacts</td><td>list of strings (optional, defaults to all of them) the artifacts to process; see ArtifactOrder. </td></tr>
     <tr><td class="paramname">spCompareResolution</td><td>float (optional, defaults to 1e-3) s-parameter comparison epsilon. </td></tr>
     <tr><td class="paramname">allowReferenceImpedanceTranslation</td><td>bool (optional, defaults to True) whether s-parameters may be translated to the reference's impedance before being compared. </td></tr>
+    <tr><td class="paramname">measurementRelativeTolerance</td><td>float (optional, defaults to 1e-6) relative tolerance for measurement artifacts. </td></tr>
+    <tr><td class="paramname">measurementAbsoluteTolerance</td><td>float (optional, defaults to 1e-12) absolute tolerance for measurement artifacts. </td></tr>
+    <tr><td class="paramname">waveformTolerance</td><td>float (optional, defaults to 1e-4) waveform sample tolerance relative to the waveform peak. </td></tr>
+    <tr><td class="paramname">eyeMeasurementRelativeTolerance</td><td>float (optional, defaults to 1e-3) relative tolerance for eye measurement artifacts. </td></tr>
+    <tr><td class="paramname">measurementRelativeTolerances</td><td>dict (optional, defaults to an empty dictionary) per-measurement relative tolerances. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00299">299</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00327">327</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -327,7 +332,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>A netlist line in a form independent of connection pin order. </p>
 <dl class="section remark"><dt>Remarks</dt><dd>Non-connect lines are returned stripped of their line ending; a connect line has its device/pin pairs sorted so any pin order matches. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00439">439</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00467">467</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -364,7 +369,7 @@ Static Protected Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>list of (device,pin) tuples, or None. </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>A connection joins a set of device pins, so the order the pins are listed in carries no meaning and two orderings describe the same circuit. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00425">425</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00453">453</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -394,7 +399,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>Orders differences so upstream sub-blocks precede downstream results. </p>
 <dl class="section remark"><dt>Remarks</dt><dd>Deeper files are sub-projects that feed shallower results, so a deeper difference is the likely cause and is shown first. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00942">942</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00972">972</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -433,7 +438,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>The result for a reference that does not exist. </p>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a>, or None if the caller should write the reference. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00326">326</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00354">354</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -467,7 +472,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>Describes a difference between two netlists, ignoring line order. </p>
 <dl class="section return"><dt>Returns</dt><dd>string the difference, or None if the netlists hold the same lines (a netlist is an unordered set of device, port and connection statements, and the pin order within a connection carries no meaning). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00452">452</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00480">480</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -506,12 +511,14 @@ Static Protected Member Functions</h2></td></tr>
 <p>Whether two equal-length line lists hold the same lines in any order. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
+    <tr><td class="paramname">lines</td><td>list of strings from the candidate file. </td></tr>
+    <tr><td class="paramname">regression</td><td>list of strings from the reference file. </td></tr>
     <tr><td class="paramname">prefix</td><td>string (optional) when given, only lines starting with it may be reordered; every other line must match in place. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00653">653</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00683">683</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -552,7 +559,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>list of strings, one per difference, empty if they agree. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00354">354</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00382">382</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -588,7 +595,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>dict with sorted keys and string values. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00343">343</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00371">371</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -630,7 +637,7 @@ Static Protected Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>list of strings the lines, with the directory replaced. </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>A file referenced by a variable is written into the netlist as an absolute path, so a stored netlist would otherwise record the machine it was generated on and could never match anywhere else. Only the part of the path that varies is replaced, so a reference to a different file still differs. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00407">407</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00435">435</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -664,7 +671,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>Renders a dictionary as indented lines that diff readably. </p>
 <dl class="section return"><dt>Returns</dt><dd>list of strings. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00637">637</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00665">665</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -714,7 +721,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>list of <a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a>, one per differing or missing file, ordered so an upstream cause precedes its downstream effects. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00961">961</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00991">991</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -746,7 +753,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>bool True if the artifact is enabled. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00320">320</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00348">348</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -777,7 +784,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>The differences between two measurement dictionaries. </p>
 <dl class="section return"><dt>Returns</dt><dd>list of strings, one per difference, empty if they agree. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00848">848</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00878">878</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -815,7 +822,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00818">818</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00848">848</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -853,7 +860,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00373">373</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00401">401</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -891,7 +898,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00534">534</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00562">562</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -929,7 +936,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00473">473</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00501">501</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -967,7 +974,7 @@ Static Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1Test_1_1RegressionFiles_1_1RegressionResult.xhtml" title="The outcome of checking or writing one regression artifact.">RegressionResult</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00563">563</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00591">591</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>
@@ -1006,7 +1013,7 @@ Static Protected Member Functions</h2></td></tr>
 <p>Whether two sets of s-parameters agree to within epsilon. </p>
 <dl class="section return"><dt>Returns</dt><dd>bool True if they agree. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00593">593</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="RegressionFiles_8py_source.xhtml#l00621">621</a> of file <a class="el" href="RegressionFiles_8py_source.xhtml">RegressionFiles.py</a>.</p>
 
 </div>
 </div>

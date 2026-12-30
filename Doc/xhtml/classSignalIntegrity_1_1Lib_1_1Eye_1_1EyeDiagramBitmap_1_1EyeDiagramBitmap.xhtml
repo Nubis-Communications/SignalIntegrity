@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -108,8 +108,8 @@ Collaboration diagram for EyeDiagramBitmap:</div>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a9074b57323597a181f3ed8d2183ebfab" id="r_a9074b57323597a181f3ed8d2183ebfab"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9074b57323597a181f3ed8d2183ebfab">HashValue</a> (self, stuffToHash='')</td></tr>
 <tr class="memdesc:a9074b57323597a181f3ed8d2183ebfab"><td class="mdescLeft">&#160;</td><td class="mdescRight">Generates the hash for a definition.  <br /></td></tr>
-<tr class="memitem:adb13dda26f0ab619490cfff2973cb627" id="r_adb13dda26f0ab619490cfff2973cb627"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adb13dda26f0ab619490cfff2973cb627">__init__</a> (self, callback=None, cacheFileName=None, YAxisMode='Auto', YMax=None, YMin=None, Rows=None, Cols=None, BaudRate=None, prbswf=None, EnhancementMode='Auto', EnhancementSteps=10, Levels=2, recover_clock=False, clock_recovery_trim_left_right=20 # points to trim from left and right)</td></tr>
-<tr class="memdesc:adb13dda26f0ab619490cfff2973cb627"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructor Attempts to generate an eye diagram bitmap from the definition provided.  <br /></td></tr>
+<tr class="memitem:a3f65f3b690c85832e9dd08bb065be430" id="r_a3f65f3b690c85832e9dd08bb065be430"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3f65f3b690c85832e9dd08bb065be430">__init__</a> (self, callback=None, cacheFileName=None, YAxisMode='Auto', YMax=None, YMin=None, Rows=None, Cols=None, BaudRate=None, prbswf=None, EnhancementMode='Auto', EnhancementSteps=10, Levels=2, recover_clock=False, clock_recovery_trim_left_right=20, UpsampleMethod='SinX' # 'SinX' or 'Linear')</td></tr>
+<tr class="memdesc:a3f65f3b690c85832e9dd08bb065be430"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructor Attempts to generate an eye diagram bitmap from the definition provided.  <br /></td></tr>
 <tr class="memitem:ac152f59ff2d2fdc45f979e05b46d3a18" id="r_ac152f59ff2d2fdc45f979e05b46d3a18"><td class="memItemLeft" align="right" valign="top"><a id="ac152f59ff2d2fdc45f979e05b46d3a18" name="ac152f59ff2d2fdc45f979e05b46d3a18"></a>
 &#160;</td><td class="memItemRight" valign="bottom"><b>Bitmap</b> (self)</td></tr>
 <tr class="memdesc:ac152f59ff2d2fdc45f979e05b46d3a18"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the raw bitmap. <br /></td></tr>
@@ -163,8 +163,8 @@ Public Member Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00098">98</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="adb13dda26f0ab619490cfff2973cb627" name="adb13dda26f0ab619490cfff2973cb627"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adb13dda26f0ab619490cfff2973cb627">&#9670;&#160;</a></span>__init__()</h2>
+<a id="a3f65f3b690c85832e9dd08bb065be430" name="a3f65f3b690c85832e9dd08bb065be430"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3f65f3b690c85832e9dd08bb065be430">&#9670;&#160;</a></span>__init__()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -242,7 +242,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>clock_recovery_trim_left_right</em></span><span class="paramdefsep"> = </span><span class="paramdefval">20&#160;#&#160;points&#160;to&#160;trim&#160;from&#160;left&#160;and&#160;right</span>&#160;)</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>clock_recovery_trim_left_right</em></span><span class="paramdefsep"> = </span><span class="paramdefval">20</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>UpsampleMethod</em></span><span class="paramdefsep"> = </span><span class="paramdefval">'SinX'&#160;#&#160;'SinX'&#160;or&#160;'Linear'</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -263,7 +268,8 @@ Public Member Functions</h2></td></tr>
     <tr><td class="paramname">EnhancementSteps</td><td>int, defaults to 10, fixed number of steps to be used in 'Fixed' EnhancementMode. </td></tr>
     <tr><td class="paramname">Levels</td><td>int, defaults to 2, number of levels per symbol. The PAM of the waveform. </td></tr>
     <tr><td class="paramname">recover_clock</td><td>bool, defaults to False, whether to recover the clock from the data. This is a special situation used mostly when using waveforms directly from the oscilloscope. </td></tr>
-    <tr><td class="paramname">clock_recovery_trim_left_right</td><td>int, defaults to 20, number of points to trim from the two samples per UI waveform that determines the time error for the clock recovery. This must be enough points so that when interpolating, the timing error does not try to interpolate beyond the boundaries of the input waveform.</td></tr>
+    <tr><td class="paramname">clock_recovery_trim_left_right</td><td>int, defaults to 20, number of points to trim from the two samples per UI waveform that determines the time error for the clock recovery. This must be enough points so that when interpolating, the timing error does not try to interpolate beyond the boundaries of the input waveform. </td></tr>
+    <tr><td class="paramname">UpsampleMethod</td><td>string, defaults to 'SinX', interpolation method used to resample the waveform onto the eye bitmap grid. Can be 'SinX' or 'Linear', independently of the global waveform preference.</td></tr>
   </table>
   </dd>
 </dl>
@@ -286,7 +292,7 @@ Public Member Functions</h2></td></tr>
 </ol>
 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00177">177</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00179">179</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -350,7 +356,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The Measure member function be called prior to this call. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l01311">1311</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l01321">1321</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -403,7 +409,7 @@ Public Member Functions</h2></td></tr>
  The kernel generated covers 10 standard deviations in both vertical and horizontal direction. As a protection against absurd numbers for jitter and noise, a check is made that the number of points in the kernel does not exceed a gigantic number. If the kernel exceeds this amount, it is truncated. <br  />
  When this function concludes, the side effect is that the rawBitmap member variable is updated with a new bitmap representing the noise and jitter addition effect. </p><dl class="section remark"><dt>Remarks</dt><dd>The shape of the bitmap is adjusted by padding rows based on the amount of vertical noise added. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00375">375</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00385">385</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -467,7 +473,7 @@ Public Member Functions</h2></td></tr>
 </table>
 <p>The side effect of this function is for the rawBitmap member variable to be replaced with a new bitmap containing the aligned eye diagram. </p>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00471">471</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00481">481</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -581,7 +587,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The Measure member function be called prior to this call. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l01048">1048</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l01058">1058</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -674,7 +680,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l01448">1448</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l01458">1458</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -802,7 +808,7 @@ Public Member Functions</h2></td></tr>
 <li>HorizontalResolution - the resolution in seconds, for each column of the eye. </li>
 </ul>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00667">667</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00677">677</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>
@@ -882,7 +888,7 @@ Public Member Functions</h2></td></tr>
 </li>
 </ul>
 
-<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00886">886</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="EyeDiagramBitmap_8py_source.xhtml#l00896">896</a> of file <a class="el" href="EyeDiagramBitmap_8py_source.xhtml">EyeDiagramBitmap.py</a>.</p>
 
 </div>
 </div>

@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -86,6 +86,7 @@ $(function() {
 <div class="header">
   <div class="summary">
 <a href="#pub-methods">Public Member Functions</a> &#124;
+<a href="#pub-static-methods">Static Public Member Functions</a> &#124;
 <a href="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform-members.xhtml">List of all members</a>  </div>
   <div class="headertitle"><div class="title">DependentWaveform Class Reference</div></div>
 </div><!--header-->
@@ -96,18 +97,20 @@ $(function() {
 <div class="dynheader">
 Inheritance diagram for DependentWaveform:</div>
 <div class="dyncontent">
-<div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform__inherit__graph.svg" width="144" height="411"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
+<div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform__inherit__graph.svg" width="160" height="475"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
 </div>
 <div class="dynheader">
 Collaboration diagram for DependentWaveform:</div>
 <div class="dyncontent">
-<div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform__coll__graph.svg" width="144" height="411"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
+<div class="center"><iframe scrolling="no" loading="lazy" frameborder="0" src="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform__coll__graph.svg" width="160" height="475"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
 </div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a21b11817a0b3420acb176a752e024059" id="r_a21b11817a0b3420acb176a752e024059"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a21b11817a0b3420acb176a752e024059">__init__</a> (self, OutputPortName, VariablesList=None, outputWaveformName='outputWaveform', script=None)</td></tr>
 <tr class="memdesc:a21b11817a0b3420acb176a752e024059"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructs a dependent waveform using embedded script text.  <br /></td></tr>
+<tr class="memitem:a1bec31d08925410427258c44318c8d07" id="r_a1bec31d08925410427258c44318c8d07"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1bec31d08925410427258c44318c8d07">UpdateWaveform</a> (self, OutputWaveformLabels, OutputWaveformList, iteration=None, noise_spectral_densities=None)</td></tr>
+<tr class="memdesc:a1bec31d08925410427258c44318c8d07"><td class="mdescLeft">&#160;</td><td class="mdescRight">Update from measured waveforms and their statistical noise spectra.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Member Functions inherited from <a class="el" href="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform.xhtml">Waveform</a></td></tr>
 <tr class="memitem:adea26e31cef32db3cf012d9ed1520415 inherit pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform" id="r_adea26e31cef32db3cf012d9ed1520415"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform.xhtml#adea26e31cef32db3cf012d9ed1520415">__init__</a> (self, x=None, y=None)</td></tr>
 <tr class="memdesc:adea26e31cef32db3cf012d9ed1520415 inherit pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform"><td class="mdescLeft">&#160;</td><td class="mdescRight">constructor  <br /></td></tr>
@@ -161,6 +164,15 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a2348319e8c713c422e8de259c48f73dc inherit pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform"><td class="mdescLeft">&#160;</td><td class="mdescRight">Read a waveform in lecroy trc format into self.  <br /></td></tr>
 <tr class="memitem:a1783d611a9031d58855795422146f6d7 inherit pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform" id="r_a1783d611a9031d58855795422146f6d7"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform.xhtml#a1783d611a9031d58855795422146f6d7">WriteCsvWaveform</a> (self, filename)</td></tr>
 <tr class="memdesc:a1783d611a9031d58855795422146f6d7 inherit pub_methods_classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1Waveform_1_1Waveform"><td class="mdescLeft">&#160;</td><td class="mdescRight">Write waveform in csv format.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
+Static Public Member Functions</h2></td></tr>
+<tr class="memitem:ab05f428811a1051f8555e20fb36ba36d" id="r_ab05f428811a1051f8555e20fb36ba36d"><td class="memItemLeft" align="right" valign="top"><a id="ab05f428811a1051f8555e20fb36ba36d" name="ab05f428811a1051f8555e20fb36ba36d"></a>
+&#160;</td><td class="memItemRight" valign="bottom"><b>UpdateWaveforms</b> (dependentWaveforms, OutputWaveformLabels, OutputWaveformList, iteration=None, noise_spectral_densities=None)</td></tr>
+<tr class="memdesc:ab05f428811a1051f8555e20fb36ba36d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Execute each processor once, updating all of its outputs together. <br /></td></tr>
+<tr class="memitem:a1e178fc1bd85dff5cb945831d9563f52" id="r_a1e178fc1bd85dff5cb945831d9563f52"><td class="memItemLeft" align="right" valign="top"><a id="a1e178fc1bd85dff5cb945831d9563f52" name="a1e178fc1bd85dff5cb945831d9563f52"></a>
+&#160;</td><td class="memItemRight" valign="bottom"><b>OutputVariableValue</b> (variable, value)</td></tr>
+<tr class="memdesc:a1e178fc1bd85dff5cb945831d9563f52"><td class="mdescLeft">&#160;</td><td class="mdescRight">Validate an output against its interface and destination variable types. <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A waveform whose value depends on measured output probes and an embedded script. </p>
@@ -204,13 +216,66 @@ Public Member Functions</h2></td></tr>
 <p>Constructs a dependent waveform using embedded script text. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">outputPortName</td><td>output port whose voltage is taken as input into transformation function Expects either string of port names separated by comma, or a list of strings with each port name </td></tr>
+    <tr><td class="paramname">OutputPortName</td><td>output port whose voltage is taken as input into transformation function Expects either string of port names separated by comma, or a list of strings with each port name </td></tr>
     <tr><td class="paramname">VariablesList</td><td>list of device variables available to the script </td></tr>
+    <tr><td class="paramname">outputWaveformName</td><td>string (optional) name assigned to the output waveform. </td></tr>
+    <tr><td class="paramname">script</td><td>string embedded waveform processor script text. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="DependentWaveform_8py_source.xhtml#l00039">39</a> of file <a class="el" href="DependentWaveform_8py_source.xhtml">DependentWaveform.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="DependentWaveform_8py_source.xhtml#l00041">41</a> of file <a class="el" href="DependentWaveform_8py_source.xhtml">DependentWaveform.py</a>.</p>
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a1bec31d08925410427258c44318c8d07" name="a1bec31d08925410427258c44318c8d07"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1bec31d08925410427258c44318c8d07">&#9670;&#160;</a></span>UpdateWaveform()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">UpdateWaveform </td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>self</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>OutputWaveformLabels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>OutputWaveformList</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>iteration</em></span><span class="paramdefsep"> = </span><span class="paramdefval">None</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>noise_spectral_densities</em></span><span class="paramdefsep"> = </span><span class="paramdefval">None</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Update from measured waveforms and their statistical noise spectra. </p>
+<pre class="fragment">    @param noise_spectral_densities optional dict of probe name to SpectralDensity.
+    Scripts receive independent input_noise_1, input_noise_2, ... objects alongside
+    input_waveform_1, input_waveform_2, ... . Simulation supplies spectra on its
+    calculation frequency grid. Direct calls and previews without a noise mapping
+    receive zero spectra on each input waveform's frequency grid.
+
+    Variables marked ReadOnly (Output Variable in the UI) are passed in and
+    written back after successful execution, for subsequent iterations and saves.
+    A linked output retains its =reference and writes to that system variable.
+    All outputs belonging to this processor are updated by the same execution.
+</pre> 
+<p class="definition">Definition at line <a class="el" href="DependentWaveform_8py_source.xhtml#l00089">89</a> of file <a class="el" href="DependentWaveform_8py_source.xhtml">DependentWaveform.py</a>.</p>
 
 </div>
 </div>

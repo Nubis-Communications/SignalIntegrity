@@ -1,23 +1,23 @@
 <map id="Waveform" name="Waveform">
-<area shape="rect" id="Node000001" title="base class for all waveforms" alt="" coords="692,5,812,288"/>
+<area shape="rect" id="Node000001" title="base class for all waveforms" alt="" coords="709,5,830,288"/>
 <area shape="rect" id="Node000002" href="$classSignalIntegrity_1_1Lib_1_1ImpedanceProfile_1_1ImpedanceProfileWaveform_1_1ImpedanceProfileWaveform.xhtml" title="Computes the impedance profile waveform from a set of s&#45;parameters using the port specified." alt="" coords="5,432,176,501"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="674,160,574,181,447,216,381,239,314,267,249,300,190,338,165,359,143,384,110,433,106,431,139,381,161,356,186,334,247,295,312,262,379,234,446,211,573,176,679,157"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="692,159,588,180,457,214,388,237,319,265,252,299,190,338,165,359,143,384,110,433,106,431,139,381,161,356,186,334,249,294,316,261,386,232,456,209,587,174,696,156"/>
 <area shape="rect" id="Node000003" href="$classSignalIntegrity_1_1Lib_1_1Prbs_1_1SerialDataWaveform_1_1SerialDataWaveform.xhtml" title="a serial data NRZ waveform" alt="" coords="200,411,331,523"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="675,169,602,195,515,231,425,278,383,307,345,338,314,373,291,413,286,410,310,370,341,334,380,302,423,274,513,226,600,190,679,166"/>
-<area shape="rect" id="Node000006" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform.xhtml" title="A waveform whose value depends on measured output probes and an embedded script." alt="" coords="355,432,488,501"/>
-<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="677,193,590,257,543,296,501,338,465,386,439,434,435,430,461,383,497,334,540,292,587,252,681,190"/>
-<area shape="rect" id="Node000007" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1ImpulseResponse_1_1ImpulseResponse.xhtml" title="impulse response of a filter as a waveform" alt="" coords="511,336,670,597"/>
-<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="687,278,658,338,654,334,683,282"/>
-<area shape="rect" id="Node000008" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1ImpulseWaveform_1_1ImpulseWaveform.xhtml" title="pulse waveform" alt="" coords="694,432,810,501"/>
-<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="754,301,754,433,750,431,750,305"/>
-<area shape="rect" id="Node000009" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1NoiseWaveform_1_1NoiseWaveform.xhtml" title="noise waveform" alt="" coords="834,432,937,501"/>
-<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="818,299,874,433,869,431,815,304"/>
-<area shape="rect" id="Node000010" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1PulseWaveform_1_1PulseWaveform.xhtml" title="pulse waveform" alt="" coords="961,432,1063,501"/>
-<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="824,203,890,264,951,334,981,384,1002,433,997,431,976,386,947,338,887,267,824,208"/>
-<area shape="rect" id="Node000011" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1SineWaveform_1_1SineWaveform.xhtml" title="sinewave waveform" alt="" coords="1087,432,1182,501"/>
-<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="826,173,887,200,953,236,1019,281,1078,334,1095,357,1110,383,1128,434,1124,431,1105,385,1091,360,1074,338,1016,285,951,240,884,205,826,178"/>
-<area shape="rect" id="Node000012" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1StepWaveform_1_1StepWaveform.xhtml" title="step waveform" alt="" coords="1206,432,1303,501"/>
-<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="827,160,911,182,1009,217,1059,240,1108,267,1154,298,1197,334,1215,357,1230,382,1249,433,1244,431,1225,384,1211,360,1193,338,1151,303,1105,272,1057,245,1007,222,910,187,827,165"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="692,167,616,193,524,228,430,277,385,306,345,338,314,373,291,412,286,409,310,370,341,334,382,301,427,272,522,224,614,188,696,165"/>
+<area shape="rect" id="Node000006" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1DependentWaveform_1_1DependentWaveform.xhtml" title="A waveform whose value depends on measured output probes and an embedded script." alt="" coords="355,400,504,533"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="694,194,608,258,561,297,518,338,492,369,469,402,465,398,488,366,514,334,558,293,605,254,698,191"/>
+<area shape="rect" id="Node000007" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1ImpulseResponse_1_1ImpulseResponse.xhtml" title="impulse response of a filter as a waveform" alt="" coords="528,336,688,597"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="704,278,676,338,672,334,700,282"/>
+<area shape="rect" id="Node000008" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1ImpulseWaveform_1_1ImpulseWaveform.xhtml" title="pulse waveform" alt="" coords="712,432,827,501"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="771,301,772,433,767,431,768,305"/>
+<area shape="rect" id="Node000009" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1NoiseWaveform_1_1NoiseWaveform.xhtml" title="noise waveform" alt="" coords="851,432,954,501"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="835,299,891,433,886,431,833,304"/>
+<area shape="rect" id="Node000010" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1PulseWaveform_1_1PulseWaveform.xhtml" title="pulse waveform" alt="" coords="978,432,1081,501"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="842,203,908,264,969,334,998,384,1020,433,1015,431,994,386,965,338,904,267,841,208"/>
+<area shape="rect" id="Node000011" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1SineWaveform_1_1SineWaveform.xhtml" title="sinewave waveform" alt="" coords="1104,432,1200,501"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="843,173,904,200,971,236,1037,281,1095,334,1113,357,1127,383,1146,434,1141,431,1122,385,1108,360,1091,338,1033,285,968,240,902,205,843,178"/>
+<area shape="rect" id="Node000012" href="$classSignalIntegrity_1_1Lib_1_1TimeDomain_1_1Waveform_1_1StepWaveform_1_1StepWaveform.xhtml" title="step waveform" alt="" coords="1224,432,1320,501"/>
+<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="844,160,929,182,1026,217,1076,240,1125,267,1172,298,1214,334,1233,357,1247,382,1266,433,1261,431,1243,384,1228,360,1210,338,1169,303,1123,272,1074,245,1024,222,927,187,845,165"/>
 <area shape="rect" id="Node000004" href="$classSignalIntegrity_1_1Lib_1_1Prbs_1_1ClockWaveform_1_1ClockWaveform.xhtml" title="a clock waveform" alt="" coords="135,645,238,715"/>
 <area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="242,535,201,647,197,644,237,538"/>
 <area shape="rect" id="Node000005" href="$classSignalIntegrity_1_1Lib_1_1Prbs_1_1PseudoRandomWaveform_1_1PseudoRandomWaveform.xhtml" title="a PRBS waveform with a given PRBS polynomial" alt="" coords="263,645,425,715"/>

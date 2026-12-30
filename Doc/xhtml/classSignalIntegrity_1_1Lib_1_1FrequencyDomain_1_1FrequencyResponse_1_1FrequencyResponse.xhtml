@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -171,7 +171,7 @@ Additional Inherited Members</h2></td></tr>
  Frequency response view of a waveform assumed computed from the FrequencyResponse() method of a class ImpulseResponse, which is itself derived from the class Waveform. </p>
 <p>In other words, it would contain complex frequency-domain values that, if multiplied by the values in an instance of class <a class="el" href="classSignalIntegrity_1_1Lib_1_1FrequencyDomain_1_1FrequencyContent_1_1FrequencyContent.xhtml" title="Handles frequency content of waveforms.">FrequencyContent</a>, would filter the waveform in the frequency-domain. </p><dl class="section see"><dt>See also</dt><dd><a class="el" href="#a845bc3392c2227a276cc4505a7cb26c5" title="the time-domain impulse response">ImpulseResponse</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00046">46</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00047">47</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a1b5f6db03a158a110ac1b403d691dfaf" name="a1b5f6db03a158a110ac1b403d691dfaf"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1b5f6db03a158a110ac1b403d691dfaf">&#9670;&#160;</a></span>__init__()</h2>
@@ -207,7 +207,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section remark"><dt>Remarks</dt><dd>It is assumed that the frequencies and the response provided were generated from the FrequencyResponse() method of the class ImpulseResponse. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00056">56</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00057">57</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -248,7 +248,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section note"><dt>Note</dt><dd>D is assumed &gt;= 1. N+1 is the number of points in the selfs frequency response. N/D+1 is the number of points in the decimated frequency response. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00252">252</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00253">253</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -288,7 +288,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section note"><dt>Note</dt><dd>N+1 is the number of points in the selfs frequency response. if P==N, the original response is returned. if P&lt;N, the response is truncated to P+1 frequency points. if P&gt;N, the response is zero padded to P+1 frequency points. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00239">239</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00240">240</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -348,11 +348,11 @@ Additional Inherited Members</h2></td></tr>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyCenter">True  </td><td class="markdownTableBodyCenter">X  </td><td class="markdownTableBodyLeft">CZT resamples to td - ad forced to T  </td></tr>
 </table>
-<p>Much of these options are meant for internal use. Mostly you should simply use <a class="el" href="#a845bc3392c2227a276cc4505a7cb26c5" title="the time-domain impulse response">ImpulseResponse()</a> with the default arguments. </p><dl class="section remark"><dt>Remarks</dt><dd>td can also be supplied as a float or int. In this situation, the TimeDescriptor corresponding to the internal FrequencyList is used, but the td supplied supplants the sample rate of the TimeDescriptor. In this way, only the sample rate can be specified in the resampling, and all processing as shown in the table above will assume that a time descriptor has been supplied of this calculated type. </dd>
+<p>Much of these options are meant for internal use. Mostly you should simply use <a class="el" href="#a845bc3392c2227a276cc4505a7cb26c5" title="the time-domain impulse response">ImpulseResponse()</a> with the default arguments. </p><dl class="section remark"><dt>Remarks</dt><dd>td can also be supplied as a real numeric sample rate, including NumPy scalars. In this situation, the TimeDescriptor corresponding to the internal FrequencyList is used, but the td supplied supplants the sample rate of the TimeDescriptor. In this way, only the sample rate can be specified in the resampling, and all processing as shown in the table above will assume that a time descriptor has been supplied of this calculated type. </dd>
 <dd>
 Normally impulse responses created from frequency responses are assumed to have equal time before and after time 0. This is the case for the default time_before_0 = None. If the time_before_0 is specified, the impulse response is assumed circular, and the time before the amount (the negative of the time_before_0 specified) is placed at the end of the impulse response. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00175">175</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00176">176</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -385,7 +385,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 <dl class="section return"><dt>Returns</dt><dd>self </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The CSV file is assumed to contain frequency in Hz in the first column followed by the complex response. The response is taken as 'frequency,real,imag' when three or more numeric columns are present, or as a purely real 'frequency,real' when only two numeric columns are present. Any non-numeric lines (such as headers) are skipped until valid comma-separated rows are found. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00112">112</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00113">113</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -424,7 +424,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 
 <p>Reimplemented from <a class="el" href="classSignalIntegrity_1_1Lib_1_1FrequencyDomain_1_1FrequencyDomain_1_1FrequencyDomain.xhtml#a7b5adc99533d309ccf0f187dd2428b9b">FrequencyDomain</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00076">76</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00077">77</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -457,7 +457,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 <dl class="section return"><dt>Returns</dt><dd>self </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The response is taken as the port 1 reflection ($S_{11}$) for a one-port file and as the port 1 to port 2 transfer characteristic ($S_{21}$) for a file with two or more ports. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00093">93</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00094">94</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -495,7 +495,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 <dd>
 <a class="el" href="classSignalIntegrity_1_1Lib_1_1Splines_1_1Splines_1_1Spline.xhtml" title="Splines.py.">Spline</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00293">293</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00294">294</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -536,7 +536,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 <dd>
 CZT() </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00337">337</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00338">338</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>
@@ -569,7 +569,7 @@ CZT() </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>list of frequency response values in the unit specified. </dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="classSignalIntegrity_1_1Lib_1_1FrequencyDomain_1_1FrequencyDomain_1_1FrequencyDomain.xhtml#ad2ac0e6903e8232c93ffc49ea00eb2e7" title="Values.">FrequencyDomain.Values()</a> for valid units. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00064">64</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="FrequencyResponse_8py_source.xhtml#l00065">65</a> of file <a class="el" href="FrequencyResponse_8py_source.xhtml">FrequencyResponse.py</a>.</p>
 
 </div>
 </div>

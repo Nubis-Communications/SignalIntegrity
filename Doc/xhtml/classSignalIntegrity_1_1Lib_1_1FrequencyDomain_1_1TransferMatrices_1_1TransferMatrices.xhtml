@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -106,8 +106,8 @@ Collaboration diagram for TransferMatrices:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a9f0c74029788fe12437e4228a0b3a572" id="r_a9f0c74029788fe12437e4228a0b3a572"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9f0c74029788fe12437e4228a0b3a572">__init__</a> (self, f, d)</td></tr>
-<tr class="memdesc:a9f0c74029788fe12437e4228a0b3a572"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructor.  <br /></td></tr>
+<tr class="memitem:a6aa395eaab79077cf8535a97caadcee7" id="r_a6aa395eaab79077cf8535a97caadcee7"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6aa395eaab79077cf8535a97caadcee7">__init__</a> (self, f, d, inputs=0)</td></tr>
+<tr class="memdesc:a6aa395eaab79077cf8535a97caadcee7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructor.  <br /></td></tr>
 <tr class="memitem:a2c8f8a13c70140a287fff3000ec32b22" id="r_a2c8f8a13c70140a287fff3000ec32b22"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2c8f8a13c70140a287fff3000ec32b22">SParameters</a> (self)</td></tr>
 <tr class="memdesc:a2c8f8a13c70140a287fff3000ec32b22"><td class="mdescLeft">&#160;</td><td class="mdescRight">SParameters.  <br /></td></tr>
 <tr class="memitem:a8f489cfb8d60a0d7700dfea1f1c85af0" id="r_a8f489cfb8d60a0d7700dfea1f1c85af0"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f489cfb8d60a0d7700dfea1f1c85af0">FrequencyResponse</a> (self, o, i)</td></tr>
@@ -136,10 +136,10 @@ Public Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Class that is used for processing waveforms in simulation. </p>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00031">31</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00032">32</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a9f0c74029788fe12437e4228a0b3a572" name="a9f0c74029788fe12437e4228a0b3a572"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9f0c74029788fe12437e4228a0b3a572">&#9670;&#160;</a></span>__init__()</h2>
+<a id="a6aa395eaab79077cf8535a97caadcee7" name="a6aa395eaab79077cf8535a97caadcee7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6aa395eaab79077cf8535a97caadcee7">&#9670;&#160;</a></span>__init__()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -157,7 +157,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>d</em></span>&#160;)</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>d</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>inputs</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -167,13 +172,14 @@ Public Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">f</td><td>instance of class <a class="el" href="classSignalIntegrity_1_1Lib_1_1FrequencyDomain_1_1FrequencyList_1_1FrequencyList.xhtml" title="Frequency lists.">FrequencyList</a> </td></tr>
     <tr><td class="paramname">d</td><td>list of list of list matrices </td></tr>
+    <tr><td class="paramname">inputs</td><td>input count when matrices have zero output rows </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The list of list of list matrices in d are such that each element in the list represents a list of list matrix for a given frequency. The list of list matrix for a frequency is the frequency response that converts inputs (columns) to outputs (rows). If d is an N+1 element list of RxC matrices, then for n in 0..N, d[n][r][c] represents the frequency response for a filter used to convert input C into output r.</dd></dl>
 <p>Generally, you don't deal with the structure of d as it is produced completely by the two classes SimulatorNumericParser and VirtualProbeNumericParser, and an element of d for a frequency is produced by the two classes SimulatorNumeric and VirtualProbeNumeric. </p>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00049">49</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00051">51</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -212,7 +218,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>instance of class FrequencyResponse corresponding to the frequency response of a filter used to convert input i to output o. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00094">94</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00097">97</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -233,10 +239,10 @@ Public Member Functions</h2></td></tr>
 
 <p>frequency responses of filters </p>
 <dl class="section return"><dt>Returns</dt><dd>list of list of instances of class FrequencyResponse </dd></dl>
-<dl class="section remark"><dt>Remarks</dt><dd>The return is a list of list like a matrix where each element in the matrix M is such that M[o][i] is the frequency response of a filter that would convert the input i to an output o. </dd></dl>
+<dl class="section remark"><dt>Remarks</dt><dd>The return is a list of list like a matrix where each element in the matrix M is such that M[o][i] is the frequency response of a filter that would convert the input i to an output o. Returned responses are independent of the internal cache. </dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a8f489cfb8d60a0d7700dfea1f1c85af0" title="frequency response of one filter">FrequencyResponse()</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00112">112</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00116">116</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -267,6 +273,7 @@ Public Member Functions</h2></td></tr>
 <p>impulse responses of filters </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
+    <tr><td class="paramname">td</td><td>(optional) real numeric sample rate or list of per-input sample rates or time descriptors. </td></tr>
     <tr><td class="paramname">time_before_0</td><td>(optional, defaults to None) float of assumed time before time 0 </td></tr>
   </table>
   </dd>
@@ -274,9 +281,9 @@ Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>list of list of instances of class ImpulseResponse </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The return is a list of list like a matrix where each element in the matrix M is such that M[o][i] is the impulse response of a filter that would convert the input i to an output o. </dd>
 <dd>
-Normally impulse responses created from frequency responses are assumed to have equal time before and after time 0. This is the case for the default time_before_0 = None. If the time_before_0 is specified, the impulse response is assumed circular, and the time before the amount (the negative of the time_before_0 specified) is placed at the end of the impulse response. </dd></dl>
+Normally impulse responses created from frequency responses are assumed to have equal time before and after time 0. This is the case for the default time_before_0 = None. If the time_before_0 is specified, the impulse response is assumed circular, and the time before the amount (the negative of the time_before_0 specified) is placed at the end of the impulse response. Cached impulse responses are reused only when both td and time_before_0 match. Returned responses are independent of the internal cache. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00138">138</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00148">148</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -332,7 +339,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The transfer matrices are a list of list of list where each element corresponds to a frequency and is a list of list matrix M such that, for that frequency, outputs = M * sources. After keeping, the new matrix at each frequency contains only the rows for outputs in outputs_to_keep and only the columns for sources in sources_to_keep. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00234">234</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00267">267</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -388,7 +395,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 </dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The transfer matrices are a list of list of list where each element corresponds to a frequency and is a list of list matrix M such that, for that frequency, outputs = M * sources. After removal, the new matrix at each frequency contains only the rows for outputs not in outputs_to_remove and only the columns for sources not in sources_to_remove. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00203">203</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00236">236</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -426,7 +433,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 <dd>
 <a class="el" href="classSignalIntegrity_1_1Lib_1_1Splines_1_1Splines_1_1Spline.xhtml" title="Splines.py.">Spline</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00175">175</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00208">208</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>
@@ -450,7 +457,7 @@ Normally impulse responses created from frequency responses are assumed to have 
 <dl class="section note"><dt>Note</dt><dd>that transfer matrices are actually very much like s-parameters because they provide the complex frequency-domain relationship between an input and output at the given frequencies. The only actual difference is that an s-parameter matrix must be square while transfer parameter matrices can be rectangular.</dd></dl>
 <p>s-parameters make it convenient for writing and viewing transfer matrices, so this format is provided. The transfer matrices converted to s-parameters will have a square matrix whose row and column length is the maximum of the row and column length of a transfer matrix. </p>
 
-<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00071">71</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="TransferMatrices_8py_source.xhtml#l00074">74</a> of file <a class="el" href="TransferMatrices_8py_source.xhtml">TransferMatrices.py</a>.</p>
 
 </div>
 </div>

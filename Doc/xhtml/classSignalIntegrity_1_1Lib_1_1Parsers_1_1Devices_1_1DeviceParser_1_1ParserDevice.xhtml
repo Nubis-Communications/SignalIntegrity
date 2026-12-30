@@ -31,7 +31,7 @@ MathJax.Hub.Config({
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="AppIcon2.ico"/></td>
   <td id="projectalign">
-   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.6.0</span>
+   <div id="projectname">SignalIntegrity<span id="projectnumber">&#160;1.7.0</span>
    </div>
    <div id="projectbrief">Signal Integrity Tools in Python</div>
   </td>
@@ -101,16 +101,16 @@ Collaboration diagram for ParserDevice:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a29d485d353c1fe1b5b830bcb6aa5ba29" id="r_a29d485d353c1fe1b5b830bcb6aa5ba29"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a29d485d353c1fe1b5b830bcb6aa5ba29">__init__</a> (self, devicename, ports, arginname, defaults, frequencyDependent, func)</td></tr>
-<tr class="memdesc:a29d485d353c1fe1b5b830bcb6aa5ba29"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructor.  <br /></td></tr>
+<tr class="memitem:a06d4ba649553fccb1608c9dff9004d50" id="r_a06d4ba649553fccb1608c9dff9004d50"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a06d4ba649553fccb1608c9dff9004d50">__init__</a> (self, devicename, ports, arginname, defaults, frequencyDependent, func, optionalArgument=False)</td></tr>
+<tr class="memdesc:a06d4ba649553fccb1608c9dff9004d50"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructor.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>class defining how to parse devices </p>
 
 <p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00027">27</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a29d485d353c1fe1b5b830bcb6aa5ba29" name="a29d485d353c1fe1b5b830bcb6aa5ba29"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a29d485d353c1fe1b5b830bcb6aa5ba29">&#9670;&#160;</a></span>__init__()</h2>
+<a id="a06d4ba649553fccb1608c9dff9004d50" name="a06d4ba649553fccb1608c9dff9004d50"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a06d4ba649553fccb1608c9dff9004d50">&#9670;&#160;</a></span>__init__()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -148,7 +148,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>func</em></span>&#160;)</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>func</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>optionalArgument</em></span><span class="paramdefsep"> = </span><span class="paramdefval">False</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -161,12 +166,14 @@ Public Member Functions</h2></td></tr>
     <tr><td class="paramname">arginname</td><td>boolean whether the first argument requires a keyword or not. Simple things like resistors and capacitors just have their value after the device and ports declaration. This is False if the device has no arguments. </td></tr>
     <tr><td class="paramname">defaults</td><td>dictionary containing keyword/default value pairs. if arginname is True then one arguments keyword will be the empty string ''. </td></tr>
     <tr><td class="paramname">frequencyDependent</td><td>boolean whether the device is frequency dependent. </td></tr>
-    <tr><td class="paramname">func</td><td>string that when evaluated will be the device. </td></tr>
+    <tr><td class="paramname">func</td><td>string that when evaluated will be the device. <br  />
+ </td></tr>
+    <tr><td class="paramname">optionalArgument</td><td>boolean whether a positional argument may be omitted before keywords. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00043">43</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
+<p class="definition">Definition at line <a class="el" href="DeviceParser_8py_source.xhtml#l00044">44</a> of file <a class="el" href="DeviceParser_8py_source.xhtml">DeviceParser.py</a>.</p>
 
 </div>
 </div>
