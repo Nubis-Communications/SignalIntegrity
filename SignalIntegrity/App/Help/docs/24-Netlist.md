@@ -36,6 +36,40 @@ Sometimes the first argument is specified without a keyword (the keyword is impl
 
 If a device line of a netlist is specified incorrectly, you will get one of the [Errors and Exceptions](27-Errors-and-Exceptions.md#sec:Errors-and-Exceptions) or the type: [DeviceParser](27-Errors-and-Exceptions.md#sub:DeviceParser).
 
+### Standard Defined Equalizers {#sub:Standard-Defined-Equalizers}
+
+The two-port [CTLE (Standard)](23-Built-in-Devices-Parts.md#device:CTLE-Standard)
+and [FFE (Standard)](23-Built-in-Devices-Parts.md#device:FFE-Standard) use the
+device keywords `ctle_std` and `ffe_std`. Both require a baud rate specified
+with `br`; other arguments have defaults.
+
+```text
+device C1 2 ctle_std br 56e9
+device F1 2 ffe_std br 56e9
+```
+
+For `ctle_std`, optional arguments are `gdc` (default -2 dB), `gdc2`
+(default 0 dB), `fz_divisor` (default 2.5), `flf_divisor` (default 80),
+`fp1_divisor` (default 2.5), and `fp2_divisor` (default 1). Each frequency is
+the baud rate divided by its divisor. For example:
+
+```text
+device C2 2 ctle_std br 56e9 gdc -6 gdc2 -1 fp2_divisor 1.5
+```
+
+For `ffe_std`, the optional tap list follows the device keyword without a
+`taps` keyword. Omitting it uses `[1.0]`. Optional keyword arguments are
+`pre` (default 0) and `taps_per_ui` (default 1):
+
+```text
+device F2 2 ffe_std [-0.1,1.3,-0.2] br 56e9 pre 1 taps_per_ui 2
+```
+
+The tap delay is `1 / (br * taps_per_ui)`. Baud rates and CTLE divisors must
+be positive and finite; taps per UI must be a positive integer.
+The original `ctle` and `ffe` device keywords remain supported and retain
+their explicit frequency and tap-delay arguments.
+
 ## connect {#sub:connect}
 
 A netlist line beginning with the keyword *connect* specifies one or more device pin connections.

@@ -73,6 +73,9 @@ Statistical noise sources come in both voltage and current forms (see the [Volta
 
 Each output probe reports its noise in units appropriate to the quantity it measures: a current output probe reports its noise in current units ($\mathrm{A_{rms}}$, $\mathrm{A_{rms}}/\sqrt{\mathrm{Hz}}$), while every other probe reports voltage units ($\mathrm{V_{rms}}$, $\mathrm{V_{rms}}/\sqrt{\mathrm{Hz}}$).
 
+For transmitter noise specified by cursor height and SNR, see the voltage
+source's [COM TX model](23-Built-in-Devices-Parts.md#sub:COM-TX-Noise).
+
 The probe property *include in noise measurements* has three choices:
 
 | Choice | Effect |

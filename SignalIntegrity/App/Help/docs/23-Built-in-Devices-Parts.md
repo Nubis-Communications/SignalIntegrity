@@ -190,7 +190,11 @@ Equalizers
 
 - [Continuous Time Linear Equalizer](23-Built-in-Devices-Parts.md#device:CTLE)
 
+- [CTLE (Standard)](23-Built-in-Devices-Parts.md#device:CTLE-Standard)
+
 - [Feed-Forward Linear Equalizer](23-Built-in-Devices-Parts.md#device:FFE)
+
+- [FFE (Standard)](23-Built-in-Devices-Parts.md#device:FFE-Standard)
 
 Filters
 
@@ -2230,6 +2234,9 @@ This is an undocumented feature.
 
 ## Continuous Time Linear Equalizer {#device:CTLE}
 
+For an equalizer whose frequencies automatically follow the baud rate, use
+[CTLE (Standard)](23-Built-in-Devices-Parts.md#device:CTLE-Standard).
+
 <img src="media/CTLE.png" alt="CTLE" width="134" height="239" />
 
 | Property Name                 | Type   | Keyword | Units | (Default) Value |
@@ -2260,7 +2267,54 @@ $$fp2=fbaud\mbox{.}$$
 
 The equalizer element is constructed like an active device which has infinite input impedance at port 1, zero output impedance at port 2, The transfer characteristics from port 1 to 2 as $H(f)$ as described, and perfect reverse isolation.
 
+## CTLE (Standard) {#device:CTLE-Standard}
+
+**CTLE (Standard)** appears immediately below **CTLE** in the Equalizers part
+picker, with the description **Standard Defined CTLE**. It uses the same part
+picture and two-port transfer behavior as the
+[Continuous Time Linear Equalizer](23-Built-in-Devices-Parts.md#device:CTLE).
+Normally only the baud rate needs to be changed.
+
+| Property Name                         | Type   | Keyword       | Units | (Default) Value |
+|:--------------------------------------|:-------|:--------------|:------|:----------------|
+| category                              |        |               |       | Equalizers      |
+| default reference                     | string |               |       | F?              |
+| reference                             | string | ref           |       | F1              |
+| baud rate                             | float  | br            | Baud  | 1 GBaud         |
+| DC Gain 1                             | float  | gdc           | dB    | -2 dB           |
+| DC Gain 2                             | float  | gdc2          | dB    | 0 dB            |
+| baud rate / Scaled Zero Frequency      | float  | fz_divisor    |       | 2.5             |
+| baud rate / LF pole/Scaled Zero Frequency | float | flf_divisor |       | 80              |
+| baud rate / Pole Frequency 1           | float  | fp1_divisor   |       | 2.5             |
+| baud rate / Pole Frequency 2           | float  | fp2_divisor   |       | 1               |
+
+The CTLE transfer equation is unchanged. Its frequencies are calculated from the
+baud rate and the dimensionless divisors:
+
+$$fz=\frac{br}{fz\_divisor},\qquad flf=\frac{br}{flf\_divisor},\qquad fp1=\frac{br}{fp1\_divisor},\qquad fp2=\frac{br}{fp2\_divisor}.$$
+
+For example, at 56 GBaud the defaults give `fz` and `fp1` of 22.4 GHz, `flf`
+of 700 MHz, and `fp2` of 56 GHz. The baud rate and every divisor must be positive
+and finite. The divisor properties are editable in the part properties dialog,
+but are not displayed on the schematic by default.
+
+The netlist keyword is `ctle_std`; see
+[Standard Defined Equalizers](24-Netlist.md#sub:Standard-Defined-Equalizers) for
+examples. In Python, `si.sp.dev.CTLE_standard` derives from `si.sp.dev.CTLE`:
+
+```python
+ctle = si.sp.dev.CTLE_standard(f, 56e9)
+ctle = si.sp.dev.CTLE_standard(f, 56e9, gDC=-6., gDC2=-1., fp2_divisor=1.5)
+```
+
+Here `si` is `SignalIntegrity.Lib` and `f` is the frequency list. The remaining
+divisor defaults are the same as in the property table; `Z0` defaults to 50 ohms.
+The original CTLE remains supported in existing schematics and netlists.
+
 ## Feed-Forward Linear Equalizer {#device:FFE}
+
+For an equalizer whose tap spacing automatically follows the baud rate, use
+[FFE (Standard)](23-Built-in-Devices-Parts.md#device:FFE-Standard).
 
 CTLE gains and FFE tap lists can be bound to system variables updated by a
 [scripted equalizer trainer](35-Waveform-Processors.md#sub:Scripted-Equalizer-Training).
@@ -2288,6 +2342,54 @@ The equalizer element is constructed like an active device which has infinite in
 Generally, in order to have unity gain at DC, the list of taps is constructed such that their sum equals unity.
 
 Usually the tap delay is the reciprocal of the baud rate for which the equalizer is used. When constructed in this manner, it response will peak at half the baud rate, and will repeatedly peak 1.5, 2.5, 3.5, etc. times half the baud rate.
+
+## FFE (Standard) {#device:FFE-Standard}
+
+**FFE (Standard)** appears immediately below **FFE** in the Equalizers part
+picker, with the description **Standard Defined FFE**. It uses the same part
+picture and two-port transfer behavior as the
+[Feed-Forward Linear Equalizer](23-Built-in-Devices-Parts.md#device:FFE).
+Normally only the baud rate needs to be changed; tap values and precursor
+placement are specified as for the original FFE.
+
+| Property Name            | Type          | Keyword     | Units | (Default) Value |
+|:-------------------------|:--------------|:------------|:------|:----------------|
+| category                 |               |             |       | Equalizers      |
+| default reference        | string        |             |       | F?              |
+| reference                | string        | ref         |       | F1              |
+| baud rate                | float         | br          | Baud  | 1 GBaud         |
+| taps per unit interval   | int           | taps_per_ui |       | 1               |
+| number of precursor taps | int           | pre         |       | 0               |
+| tap values               | list of float | taps        |       | [1.0]           |
+
+The FFE transfer equation is unchanged, with tap delay calculated as:
+
+$$td=\frac{1}{br\cdot taps\_per\_ui}.$$
+
+The baud rate must be positive and finite, and taps per UI must be a positive
+integer. One tap per UI gives a tap delay of one unit interval; two taps per UI
+give half a unit interval. At 56 GBaud these delays are approximately 17.857 ps
+and 8.929 ps, respectively. Taps per UI and the precursor count are editable in
+the part properties dialog, but are not displayed on the schematic by default.
+The default single unity tap passes the signal unchanged.
+
+The netlist keyword is `ffe_std`; see
+[Standard Defined Equalizers](24-Netlist.md#sub:Standard-Defined-Equalizers) for
+examples. In Python, `si.sp.dev.FFE_standard` derives from `si.sp.dev.FFE`:
+
+```python
+ffe = si.sp.dev.FFE_standard(f, 56e9)
+ffe = si.sp.dev.FFE_standard(
+    f, 56e9, taps=[-0.1, 1.3, -0.2], numPreCursorTaps=1, tapsPerUI=2)
+```
+
+Here `si` is `SignalIntegrity.Lib` and `f` is the frequency list. The defaults
+are a single unity tap, no precursor taps, one tap per UI, and `Z0=50.`.
+The original FFE remains supported in existing schematics and netlists.
+
+The original CTLE and FFE picker entries can be hidden by setting
+`ShowLegacyEqualizersInPicker=False` in `SignalIntegrity/App/Device.py`.
+This affects only the picker, not support for existing schematics or netlists.
 
 ## Butterworth Low-Pass Filter {#device:ButterworthLp}
 
@@ -2513,7 +2615,7 @@ For the `WhiteNoise` type, the level can be specified in any one of several equi
 | V²/GHz (η0) | power spectral density in V² per GHz |
 | Vrms | total rms noise integrated over the noise bandwidth |
 | ENOB | derived from an effective number of bits and a peak-to-peak voltage |
-| COM TX | derived from a COM transmitter cursor height, SNR, and 20-80 risetime (Gaussian spectral shaping) |
+| COM TX | [transmitter noise](23-Built-in-Devices-Parts.md#sub:COM-TX-Noise) derived from cursor height and SNR, with optional Gaussian spectral shaping |
 | Johnson | thermal noise derived from a temperature and resistance |
 
 The equivalent quantities are related by the following formulas, where `BW` is the **Noise Bandwidth**.
@@ -2525,6 +2627,44 @@ The **ENOB** (effective number of bits) representation derives the total rms noi
 $$V_{rms} = \frac{V_{pp}}{2^{N}\sqrt{12}}\mbox{,}$$
 
 which is then converted to an amplitude spectral density $\rho = V_{rms}/\sqrt{\mathrm{BW}}$.
+
+#### COM TX {#sub:COM-TX-Noise}
+
+To model transmitter noise, select **WhiteNoise** as the **Noise Type** and
+**COM TX** as the **White Noise Type** of a voltage statistical noise source.
+Enter the following per-lane parameters:
+
+| Field | Meaning |
+|:---|:---|
+| Vpp | Transmitter peak-to-peak voltage, in volts. |
+| h0 | Transmitter FFE main-cursor tap height. |
+| SNR | Transmitter signal-to-noise ratio, in dB. |
+| Risetime (20-80) | Transmitter 20-80% rise time, in seconds; zero disables spectral shaping. |
+| Noise Bandwidth | Positive noise bandwidth, in Hz, used to set the density and limit its frequency range. |
+
+The unshaped per-lane rms noise and amplitude spectral density are
+
+$$V_{n,\mathrm{rms}}=\frac{h_0 V_{pp}}{2}\,10^{-\mathrm{SNR}/20},
+\qquad \rho_0=\frac{V_{n,\mathrm{rms}}}{\sqrt{\mathrm{BW}}}
+\quad [\mathrm{V}/\sqrt{\mathrm{Hz}}].$$
+
+For a nonzero 20-80% rise time $t_r$, the source applies a Gaussian
+frequency response to this amplitude density:
+
+$$\rho(f)=\rho_0\exp\left[-2\left(\frac{\pi f t_r}{1.683244}\right)^2\right].$$
+
+The density is zero at DC and above the noise bandwidth. A zero rise time
+leaves it flat over the remaining band. The rms value above sets the
+**unshaped** density; with nonzero rise time, the integrated source noise is
+lower because of the Gaussian roll-off. The simulation frequency range and
+downstream circuit also affect the noise reported at an output probe.
+
+For example, with $V_{pp}=1.2$ V, $h_0=0.85$, SNR = 33 dB, and
+$\mathrm{BW}=40$ GHz, the unshaped noise is approximately 11.42 mVrms and
+$\rho_0=57.09$ nV/$\sqrt{\mathrm{Hz}}$ per lane.
+The **Lanes** setting combines identical uncorrelated lanes as described above.
+The source does not configure the transmitter FFE or track its settings
+automatically; enter the relevant values or bind the fields to system variables.
 
 #### Johnson
 
